@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El Bosque de Papel</title>
+  <style>
+    body { margin:0; font-family: Georgia, serif; background:#FAF6EE; color:#292524; padding:22px 18px 36px; line-height:1.7; }
+    .kicker { font-family: system-ui, sans-serif; font-size:12px; color:#78716C; letter-spacing:0.04em; margin-bottom:6px; }
+    h1 { font-size:26px; line-height:1.2; margin:0 0 16px; }
+    .controls { display:flex; gap:8px; margin-bottom:18px; font-family:system-ui,sans-serif; }
+    button { min-height:44px; padding:0 14px; border-radius:10px; border:1px solid #D6D3D1; background:#FFFDF9; color:#292524; font-size:14px; font-weight:600; cursor:pointer; }
+    button.primary { background:#9A3412; color:#FFFFFF; border-color:#9A3412; }
+    .story { font-size:17px; background:#FFFDF9; border:1px solid #E7E5E4; border-radius:16px; padding:18px; }
+    .choices { display:grid; gap:10px; margin-top:16px; font-family:system-ui,sans-serif; }
+  </style>
+</head>
+<body>
+  <div class="kicker">Capítulo 01 · Lectura interactiva</div>
+  <h1>El Farol del Valle</h1>
+  <div class="controls">
+    <button onclick="resizeText(-2)">A-</button>
+    <button onclick="resizeText(2)">A+</button>
+    <button class="primary" onclick="speakDemo()">Escuchar lectura</button>
+  </div>
+  <div class="story" id="story-body">
+    Al caer la tarde sobre el sendero de piedra, Mateo descubrió una pequeña libreta cubierta de dibujos arquitectónicos y mapas antiguos. Cada página cambiaba según la ruta que elegía seguir.
+  </div>
+  <div class="choices">
+    <button onclick="choosePath('montana')">Subir al mirador norte</button>
+    <button onclick="choosePath('rio')">Seguir la orilla del río</button>
+  </div>
+  <script>
+    let size = 17;
+    function resizeText(delta) {
+      size = Math.max(14, Math.min(24, size + delta));
+      document.getElementById("story-body").style.fontSize = size + "px";
+    }
+    function choosePath(path) {
+      const el = document.getElementById("story-body");
+      el.textContent = path === "montana"
+        ? "Desde el mirador norte, las luces del pueblo formaban una constelación exacta sobre el valle, señalando la antigua estación meteorológica."
+        : "Junto al río, el sonido constante del agua revelaba un puente de madera oculto entre los sauces centenarios.";
+    }
+    function speakDemo() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(document.getElementById("story-body").textContent);
+        u.lang = "es-ES";
+        window.speechSynthesis.speak(u);
+      }
+    }
+  </script>
+</body>
+</html>

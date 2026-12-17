@@ -1,0 +1,15 @@
+{
+  "id": "art-04",
+  "title": "Hormonas y Silicio (Mente Conectada)",
+  "category": "Arte Cyberpunk",
+  "description": "Una metáfora visual sobre la plasticidad cerebral, el cambio químico y la resiliencia neurológica durante las transiciones de género.",
+  "prompt": "Cyberpunk conceptual art. A close-up of a high-tech processor core with clear liquid tubes injecting glowing warm estradiol fluid. The background features complex human neural connections that shift color from electric blue to soft rose-gold, symbolizing chemical thoughts and mental rebirth. High contrast, clean, geometric depth, unreal engine 5 render feel, beautiful composition.",
+  "imageUrl": "/src/assets/images/cyberpunk_hormone_processor_1788354311647.jpg",
+  "metadata": {
+    "baseModel": "FLUX.1 [schnell]",
+    "loraWeight": "0.80",
+    "hormoneContext": "Balance estrogénico continuo",
+    "vertexDuality": "Modificadores de densidad muscular",
+    "resolution": "1080p FHD"
+  }
+}

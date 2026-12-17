@@ -1,0 +1,6 @@
+{
+  "name": "§ETA ★ — Meta AI Engine & Matrix WhatsApp Explorer",
+  "description": "Motor de IA §ETA ★ inspirado en Meta AI con fondo Matrix verde neón animado, herramientas avanzadas (/imagine, /search, /code, /voice), cliente WhatsApp Web y visor de código Chromium.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
