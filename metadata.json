@@ -1,6 +1,6 @@
 {
-  "name": "§ETA ★ — Meta AI Engine & Matrix WhatsApp Explorer",
-  "description": "Motor de IA §ETA ★ inspirado en Meta AI con fondo Matrix verde neón animado, herramientas avanzadas (/imagine, /search, /code, /voice), cliente WhatsApp Web y visor de código Chromium.",
-  "requestFramePermissions": [],
+  "name": "Wesxapp / LDtel",
+  "description": "Plataforma Wesxapp / LDtel con fondo Matrix verde neón, entrada general, LDtel (el Telegram de SXcaner), Chat del cubo (bloqueado) y ajustes integrados.",
+  "requestFramePermissions": ["geolocation", "camera", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

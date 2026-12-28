@@ -1,17 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   MessageSquare,
-  Search,
+  Lock,
   Settings,
   Radio,
-  Terminal,
   Menu,
   X,
   LogOut,
   User,
   Inbox,
   Phone,
+  Home,
+  Zap,
+  ChevronDown,
+  Users,
+  Instagram,
 } from 'lucide-react';
 import {
   AppView,
@@ -27,18 +31,31 @@ import {
   DEFAULT_MEMORY_ENTRIES,
   DEFAULT_SOUL_DIRECTIVES,
 } from './data/aiBrainDefaults';
-import { MatrixBackground } from './components/matrix/MatrixBackground';
+import { MatrixBackground, MatrixHudPanel } from './components/matrix/MatrixBackground';
 import {
   WwsmobilePortal,
   MsncorreodigitalInboxPanel,
 } from './components/auth/WwsmobilePortal';
 import { SetaEngine } from './components/seta/SetaEngine';
 import { WhatsAppClient } from './components/whatsapp/WhatsAppClient';
-import { ChromiumCodeSearch } from './components/chromium/ChromiumCodeSearch';
-import { IntentStudio } from './components/intent/IntentStudio';
+import { VaultView } from './components/vault/VaultView';
 import { AccountSettings } from './components/settings/AccountSettings';
 import { SistemobileNetwork } from './components/network/SistemobileNetwork';
 import { FloatingAiGlobe } from './components/seta/FloatingAiGlobe';
+import {
+  WwsmobileSxcaner,
+  GreenCubeLogo,
+  CubeSettingsModal,
+} from './components/sxcaner/WwsmobileSxcaner';
+import { ChaTLDView } from './components/chatld/ChaTLDView';
+import { InstavipApp } from './components/instavip/InstavipApp';
+import {
+  WexSettingsPage,
+  WexProfileSettings,
+  DEFAULT_WEX_PROFILE,
+} from './components/whatsapp/WexSettingsPage';
+
+const ScanerMuseAiView = lazy(() => import('./components/gia/ScanerMuseAiView'));
 
 function loadStored<T>(key: string, fallback: T): T {
   try {
@@ -51,6 +68,10 @@ function loadStored<T>(key: string, fallback: T): T {
 
 function isSxRoute(pathname: string) {
   return pathname.includes('/sistemobile.ai.studio/sx') || pathname.includes('/wwsmobile-sx');
+}
+
+function isChatLDRoute(pathname: string) {
+  return pathname.includes('/chatld');
 }
 
 function normalizePhone(phone: string) {
@@ -73,8 +94,13 @@ export default function App() {
   const isInsideApp = isOnboardingComplete && enteredChat;
 
   const [currentView, setCurrentView] = useState<AppView>(() => {
-    if (typeof window !== 'undefined' && isSxRoute(window.location.pathname)) {
-      return 'wwsmobile-sx';
+    if (typeof window !== 'undefined') {
+      if (isSxRoute(window.location.pathname)) {
+        return 'wwsmobile-sx';
+      }
+      if (isChatLDRoute(window.location.pathname)) {
+        return 'chatld';
+      }
     }
     const storedAcc = loadStored<MsndigitalAccount>('wwsmobile_account', DEFAULT_ACCOUNT);
     const storedEntered = loadStored<boolean>('wwsmobile_entered_chat', false);
@@ -103,7 +129,78 @@ export default function App() {
   const [claimedHandles, setClaimedHandles] = useState<string[]>(() =>
     loadStored('wwsmobile_claimed_handles', [])
   );
-  const [showFloatingGlobe, setShowFloatingGlobe] = useState(true);
+  const [showFloatingGlobe, setShowFloatingGlobe] = useState(false);
+  const [matrixHudOpen, setMatrixHudOpen] = useState(false);
+  const [showMatrixHudButton, setShowMatrixHudButton] = useState(false);
+  const [wexFilter, setWexFilter] = useState<'all' | 'groups'>('all');
+  const [ldtelTargetChannelId, setLdtelTargetChannelId] = useState<string | null>(null);
+  const [ldtelSearchFromWex, setLdtelSearchFromWex] = useState<string>('');
+  const matrixHudContainerRef = useRef<HTMLDivElement>(null);
+
+  // Profile avatar with gallery change support
+  const [profileAvatar, setProfileAvatar] = useState<string>(() => {
+    try {
+      return (
+        localStorage.getItem('wesxapp_profile_avatar') ||
+        '/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg'
+      );
+    } catch {
+      return '/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg';
+    }
+  });
+  const [wexSettingsOpen, setWexSettingsOpen] = useState(false);
+  const [cubeSettingsOpen, setCubeSettingsOpen] = useState(false);
+  const [wexProfile, setWexProfile] = useState<WexProfileSettings>(() =>
+    loadStored('wesxapp_wex_profile', DEFAULT_WEX_PROFILE)
+  );
+  const [isGalleryActive, setIsGalleryActive] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePickAvatarFromGallery = () => {
+    setIsGalleryActive(true);
+    avatarInputRef.current?.click();
+  };
+
+  const handleAvatarFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setProfileAvatar(reader.result);
+          try {
+            localStorage.setItem('wesxapp_profile_avatar', reader.result);
+          } catch {}
+        }
+        setTimeout(() => setIsGalleryActive(false), 2000);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setIsGalleryActive(false);
+    }
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        matrixHudContainerRef.current &&
+        !matrixHudContainerRef.current.contains(e.target as Node)
+      ) {
+        setMatrixHudOpen(false);
+      }
+    };
+    if (matrixHudOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [matrixHudOpen]);
+
+  const handleTouchBrand = () => {
+    setShowMatrixHudButton(true);
+    setMatrixHudOpen((prev) => !prev);
+  };
 
   const [soul, setSoul] = useState<SoulDirective[]>(() =>
     loadStored('wwsmobile_soul', DEFAULT_SOUL_DIRECTIVES)
@@ -164,9 +261,15 @@ export default function App() {
   }, [identity]);
 
   useEffect(() => {
+    localStorage.setItem('wesxapp_wex_profile', JSON.stringify(wexProfile));
+  }, [wexProfile]);
+
+  useEffect(() => {
     const onPopState = () => {
       if (isSxRoute(window.location.pathname)) {
         setCurrentView('wwsmobile-sx');
+      } else if (isChatLDRoute(window.location.pathname)) {
+        setCurrentView('chatld');
       } else if (isInsideApp) {
         setCurrentView('whatsapp');
       } else {
@@ -181,7 +284,12 @@ export default function App() {
     setMenuOpen(false);
     setCurrentView(view);
     if (typeof window !== 'undefined') {
-      const targetPath = view === 'wwsmobile-sx' ? '/sistemobile.ai.studio/sx' : '/';
+      const targetPath =
+        view === 'wwsmobile-sx'
+          ? '/sistemobile.ai.studio/sx'
+          : view === 'chatld'
+          ? '/chatld'
+          : '/';
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -229,8 +337,8 @@ export default function App() {
         {
           id: `inbox-phone-${Date.now()}`,
           from: 'sistema@wwsmobile.ai',
-          subject: 'Aviso: Confirma tu número de teléfono en wwsmobile',
-          body: 'Confirma tu número de celular y configura tu nombre de cuenta @wwsmobile.ai para acceder a wwsmobile chat.',
+          subject: 'Aviso: Confirma tu número de teléfono en Wesxapp / LDtel',
+          body: 'Confirma tu número de celular y configura tu nombre de cuenta @wwsmobile.ai para acceder al Chat de la entrada.',
           timestamp: nowStr,
           read: false,
           type: 'security',
@@ -346,7 +454,6 @@ export default function App() {
         ...prev.history,
       ],
     }));
-    setShowFloatingGlobe(true);
   };
 
   const handleEnterWwsmobileChat = () => {
@@ -409,105 +516,320 @@ export default function App() {
       <MatrixBackground
         settings={matrixSettings}
         onUpdateSettings={handleUpdateMatrixSettings}
-        showHud={isInsideApp}
+        showHud={false}
       />
 
       {/* Main App Container */}
       <div className="relative z-10 flex flex-col min-h-screen">
-        {/* Clean Minimal Top Bar with 3-Line Hamburger Menu — ONLY shown once inside wwsmobile chat */}
-        {isInsideApp && (
-          <header className="flex items-center justify-between gap-4 px-5 py-3.5 border-b border-emerald-500/20 bg-neutral-950/90 backdrop-blur-xl sticky top-0 z-40">
-            {/* Left: Official wwsmobile chat brand */}
-            <button
-              type="button"
-              onClick={() => navigateView('whatsapp')}
-              className="flex items-center gap-2.5 text-left cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-full overflow-hidden border border-emerald-400/70 bg-black shadow-[0_0_10px_rgba(0,255,102,0.35)] relative shrink-0">
-                <img
-                  src="/assets/aistudio/Meta_AI_AQMTzxeQECViD2Ogw1KeZsBB64k7Esym6HUzYsiLVniNb4UXIBs9JBm5W1Gsrjw9qeEDglOUvD08dQO035Hsf07c_20261210_071645_46318f64.jpg"
-                  alt="wwsmobile chat"
-                  className="w-[178%] h-[178%] max-w-none absolute left-1/2 -translate-x-1/2 top-[-18.5%] pointer-events-none select-none"
-                />
-              </div>
-              <div>
-                <span className="text-sm sm:text-base font-bold text-emerald-400 font-mono block leading-none">
-                  wwsmobile chat
-                </span>
-                <span className="text-[10px] font-mono text-neutral-400">
-                  {account.aiHandle}@wwsmobile.ai
-                </span>
-              </div>
-            </button>
+        {/* Clean Organized Top Bar with Primary Sections & 3-Line Menu */}
+        <header className="px-4 md:px-6 py-3 border-b border-emerald-500/25 bg-neutral-950/90 backdrop-blur-xl sticky top-0 z-40">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            {/* Left: Cuadro grande (botón de Inicio/Entrada) + botón circular al lado para cambiar foto de galería + Matrix HUD */}
+            <div className="relative shrink-0 flex items-center gap-2" ref={matrixHudContainerRef}>
+              {/* Input oculto para seleccionar foto desde galería */}
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarFileSelected}
+                className="hidden"
+              />
 
-            {/* Right: 3-Lines Hamburger Menu Button */}
-            <div className="relative">
+              {/* Cuadro un poco más grande: botón para ir a Inicio / Entrada */}
+              <button
+                type="button"
+                onClick={() => navigateView('home')}
+                className={`w-12 h-12 rounded-xl overflow-hidden border bg-black shadow-[0_0_12px_rgba(0,255,102,0.35)] relative shrink-0 cursor-pointer transition-all hover:scale-105 ${
+                  currentView === 'home'
+                    ? 'border-[#00ff66] shadow-[0_0_16px_#00ff66] ring-2 ring-[#00ff66]/40'
+                    : 'border-emerald-400/70 hover:border-emerald-300'
+                }`}
+                title="Página de inicio / Entrada (crear cuenta e iniciar sesión)"
+              >
+                <img
+                  src={profileAvatar}
+                  alt="Wesxapp / LDtel Inicio"
+                  className="w-full h-full object-cover select-none pointer-events-none"
+                />
+                {wexProfile.statusEmoji && (
+                  <span
+                    className="absolute bottom-0 right-0 px-0.5 leading-none text-[11px] bg-black/80 rounded-tl-md border-t border-l border-[#00ff66]/50"
+                    title={wexProfile.statusText || 'Estado activo'}
+                  >
+                    {wexProfile.statusEmoji}
+                  </span>
+                )}
+              </button>
+
+              {/* Botón de círculo al lado (no adentro) para cambiar foto desde galería (enciende verde neón) */}
+              <button
+                type="button"
+                onClick={handlePickAvatarFromGallery}
+                className={`w-6 h-6 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                  isGalleryActive
+                    ? 'bg-[#00ff66] border-[#55ff99] text-black shadow-[0_0_16px_#00ff66] scale-110'
+                    : 'bg-neutral-900 border-emerald-500/50 text-emerald-400 hover:border-[#00ff66] hover:bg-neutral-800 hover:text-[#00ff66] shadow-[0_0_8px_rgba(0,255,102,0.25)]'
+                }`}
+                title="Cambiar foto de perfil desde galería (se encenderá verde neón)"
+              >
+                <div
+                  className={`w-2 h-2 rounded-full transition-colors ${
+                    isGalleryActive ? 'bg-black' : 'bg-[#00ff66]'
+                  }`}
+                />
+              </button>
+
+              {/* Brand Name Text: touching it reveals Matrix HUD button & opens dropdown downwards */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTouchBrand}
+                  className="text-left cursor-pointer group flex flex-col justify-center"
+                  title="Tocar Wesxapp / LDtel para abrir Matrix HUD"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm sm:text-base font-bold text-emerald-400 group-hover:text-emerald-300 font-mono leading-none tracking-tight transition-colors">
+                      Wesxapp / LDtel
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-emerald-400/80 transition-transform duration-200 ${
+                        matrixHudOpen ? 'rotate-180 text-emerald-300' : ''
+                      }`}
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono text-neutral-400 block mt-0.5">
+                    {account.isLoggedIn && account.aiHandle
+                      ? `${account.aiHandle}@wwsmobile.ai`
+                      : 'Inicio · wex · LDtel · SXcaner'}
+                  </span>
+                </button>
+
+                {/* Botón Matrix HUD con color verde neón */}
+                {showMatrixHudButton && (
+                  <button
+                    type="button"
+                    onClick={() => setMatrixHudOpen((prev) => !prev)}
+                    className={`px-2.5 py-1 rounded-xl font-mono text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer border ${
+                      matrixHudOpen
+                        ? 'bg-[#00ff66] text-black border-[#55ff99] shadow-[0_0_16px_rgba(0,255,102,0.6)]'
+                        : 'bg-neutral-900/90 text-[#00ff66] border-[#00ff66]/70 hover:bg-neutral-800 hover:border-[#00ff66] shadow-[0_0_10px_rgba(0,255,102,0.35)]'
+                    }`}
+                    title="Matrix HUD verde neón (ajustes de fondo)"
+                  >
+                    <Zap
+                      className={`w-3.5 h-3.5 ${
+                        matrixHudOpen ? 'text-black fill-black' : 'text-[#00ff66] animate-pulse'
+                      }`}
+                    />
+                    <span className="hidden xs:inline">Matrix HUD</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Cuadro para abajo con todo lo que trae el botón sin cambiar nada */}
+              {matrixHudOpen && (
+                <div className="absolute top-full left-0 mt-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <MatrixHudPanel
+                    settings={matrixSettings}
+                    onUpdateSettings={handleUpdateMatrixSettings}
+                    onClose={() => setMatrixHudOpen(false)}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Center: Organized Primary Navigation Bar (sin botón de Entrada, con wex) */}
+            <nav
+              aria-label="Navegación principal"
+              className="order-3 md:order-2 w-full md:w-auto flex items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0 scrollbar-thin"
+            >
+              {/* Columna ordenada: Grupos -> wex ABIERTO -> Chat del cubo */}
+              <div className="flex flex-col items-stretch gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWexFilter((prev) =>
+                      currentView === 'whatsapp' && prev === 'groups' ? 'all' : 'groups'
+                    );
+                    navigateView('whatsapp');
+                  }}
+                  className={`px-2.5 py-0.5 rounded-lg font-mono text-[10px] flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer border ${
+                    currentView === 'whatsapp' && wexFilter === 'groups'
+                      ? 'bg-emerald-500 text-black font-bold border-emerald-300 shadow-[0_0_10px_rgba(0,255,102,0.3)]'
+                      : 'bg-neutral-900/80 text-emerald-300 border-emerald-500/30 hover:border-emerald-400 hover:text-white'
+                  }`}
+                  title="Ver grupos en wex"
+                >
+                  <Users className="w-3 h-3" />
+                  <span>Grupos</span>
+                </button>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setWexSettingsOpen(true)}
+                    className={`p-1.5 rounded-xl border transition-all cursor-pointer shrink-0 ${
+                      wexSettingsOpen
+                        ? 'bg-[#00ff66] text-black border-emerald-200 shadow-[0_0_12px_rgba(0,255,102,0.5)]'
+                        : 'bg-neutral-900/80 text-emerald-300 border-emerald-500/35 hover:border-[#00ff66] hover:text-[#00ff66]'
+                    }`}
+                    title="Ajustes de wex"
+                    aria-label="Ajustes de wex"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWexFilter('all');
+                      navigateView('whatsapp');
+                    }}
+                    className={`flex-1 px-3 py-1 rounded-xl font-mono text-xs flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer border ${
+                      currentView === 'whatsapp' && wexFilter === 'all'
+                        ? 'bg-emerald-500 text-black font-bold border-emerald-300 shadow-[0_0_12px_rgba(0,255,102,0.3)]'
+                        : 'bg-neutral-900/80 text-neutral-200 border-emerald-500/20 hover:border-emerald-500/50 hover:text-emerald-300'
+                    }`}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>wex</span>
+                    <span
+                      className={`text-[9px] px-1.5 py-0.5 rounded font-bold tracking-wide ${
+                        currentView === 'whatsapp' && wexFilter === 'all'
+                          ? 'bg-black/20 text-black'
+                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      }`}
+                    >
+                      ABIERTO
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => navigateView('wwsmobile-sx')}
+                    className={`flex-1 px-2.5 py-0.5 rounded-lg font-mono text-[10px] flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer border ${
+                      currentView === 'wwsmobile-sx'
+                        ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 text-white font-bold border-amber-200 shadow-[0_0_14px_rgba(234,88,12,0.55)]'
+                        : 'bg-gradient-to-r from-amber-950/85 via-orange-950/80 to-red-950/85 text-amber-300 border-orange-500/55 hover:from-amber-700/80 hover:via-orange-700/80 hover:to-red-700/80 hover:border-amber-300 hover:text-white shadow-[0_0_10px_rgba(217,119,6,0.28)]'
+                    }`}
+                    title="Abrir Chat del cubo"
+                  >
+                    <GreenCubeLogo className="w-3 h-3" glow={false} />
+                    <span>Chat del cubo</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCubeSettingsOpen(true)}
+                    className={`p-1 rounded-lg border transition-all cursor-pointer shrink-0 ${
+                      cubeSettingsOpen
+                        ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 text-white border-amber-200 shadow-[0_0_14px_rgba(234,88,12,0.55)]'
+                        : 'bg-gradient-to-r from-amber-950/85 via-orange-950/80 to-red-950/85 text-amber-300 border-orange-500/55 hover:from-amber-700/80 hover:via-orange-700/80 hover:to-red-700/80 hover:border-amber-300 hover:text-white shadow-[0_0_10px_rgba(217,119,6,0.28)]'
+                    }`}
+                    title="Ajustes del cubo"
+                    aria-label="Ajustes del cubo"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <span className="hidden sm:inline-block h-5 w-px bg-emerald-500/20 mx-0.5 shrink-0" />
+
+              {/* Instagram · Instavip */}
+              <button
+                type="button"
+                onClick={() => navigateView('instavip')}
+                className={`px-3 py-1.5 rounded-xl font-mono text-xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer border ${
+                  currentView === 'instavip'
+                    ? 'bg-gradient-to-r from-amber-500 via-pink-500 to-violet-600 text-white font-extrabold border-pink-200 shadow-[0_0_16px_rgba(236,72,153,0.55)]'
+                    : 'bg-gradient-to-r from-pink-950/85 via-purple-950/85 to-orange-950/85 text-pink-200 border-pink-500/50 hover:from-amber-500 hover:via-pink-500 hover:to-violet-600 hover:text-white hover:border-pink-200 shadow-[0_0_12px_rgba(236,72,153,0.28)]'
+                }`}
+                title="Abrir Instagram · Instavip"
+              >
+                <Instagram className="w-3.5 h-3.5" />
+                <span>Instagram · Instavip</span>
+              </button>
+
+              {/* GIA · Scaner Muse AI (Solaris GAMETA Core) */}
+              <button
+                type="button"
+                onClick={() => navigateView('gia-muse')}
+                className={`px-3 py-1.5 rounded-xl font-mono text-xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer border ${
+                  currentView === 'gia-muse'
+                    ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 text-black font-extrabold border-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.5)]'
+                    : 'bg-[#120d06] text-amber-200 border-amber-500/45 hover:bg-gradient-to-r hover:from-amber-400 hover:via-orange-500 hover:to-amber-500 hover:text-black hover:border-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.22)]'
+                }`}
+                title="Abrir GIA · Scaner Muse AI - Solaris GAMETA Core"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>GIA · Scaner Muse AI</span>
+              </button>
+
+              {/* Ajustes */}
+              <button
+                type="button"
+                onClick={() => navigateView('settings')}
+                className={`px-3 py-1.5 rounded-xl font-mono text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer border ${
+                  currentView === 'settings'
+                    ? 'bg-emerald-500 text-black font-bold border-emerald-300 shadow-[0_0_12px_rgba(0,255,102,0.3)]'
+                    : 'bg-neutral-900/80 text-neutral-200 border-emerald-500/20 hover:border-emerald-500/50 hover:text-emerald-300'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Ajustes</span>
+              </button>
+            </nav>
+
+            {/* Right: 3-Lines Hamburger Menu Button for secondary tools & profile */}
+            <div className="relative order-2 md:order-3 shrink-0">
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                aria-label="Menú principal"
+                aria-label="Más opciones"
                 aria-expanded={menuOpen}
-                className="p-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-emerald-500/40 text-emerald-300 transition-colors cursor-pointer flex items-center gap-2"
+                className="p-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-emerald-500/40 text-emerald-300 transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
 
-              {/* Dropdown Menu inside the 3-Lines Button */}
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-emerald-500/40 bg-neutral-950/95 backdrop-blur-2xl shadow-2xl p-3 space-y-2 z-50">
-                  {/* Profile Card */}
-                  <div className="p-3 rounded-xl bg-neutral-900/80 border border-neutral-800 space-y-1">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 shrink-0">
-                        <User className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-mono font-bold text-emerald-300 truncate">
-                          {account.aiHandle}@wwsmobile.ai
+                  {account.isLoggedIn && (
+                    <div className="p-3 rounded-xl bg-neutral-900/80 border border-neutral-800 space-y-1">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 shrink-0">
+                          <User className="w-4 h-4" />
                         </div>
-                        <div className="text-[11px] text-neutral-400 truncate">
-                          {account.email}
+                        <div className="min-w-0">
+                          <div className="text-xs font-mono font-bold text-emerald-300 truncate">
+                            {account.aiHandle ? `${account.aiHandle}@wwsmobile.ai` : 'Cuenta activa'}
+                          </div>
+                          <div className="text-[11px] text-neutral-400 truncate">
+                            {account.email}
+                          </div>
                         </div>
                       </div>
+                      {account.phoneNumber && (
+                        <div className="flex items-center gap-1.5 text-[10px] font-mono text-neutral-400 pt-1">
+                          <Phone className="w-3 h-3 text-emerald-400" />
+                          <span>{account.phoneNumber}</span>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-neutral-400 pt-1">
-                      <Phone className="w-3 h-3 text-emerald-400" />
-                      <span>{account.phoneNumber}</span>
-                    </div>
-                  </div>
+                  )}
 
-                  {/* Navigation Actions */}
                   <div className="space-y-1 text-xs font-mono">
-                    <button
-                      type="button"
-                      onClick={() => navigateView('whatsapp')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
-                        currentView === 'whatsapp'
-                          ? 'bg-emerald-500 text-black font-bold'
-                          : 'text-neutral-200 hover:bg-neutral-900'
-                      }`}
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                      <span>wwsmobile chat</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => navigateView('wwsmobile-sx')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
-                        currentView === 'wwsmobile-sx'
-                          ? 'bg-emerald-500 text-black font-bold'
-                          : 'text-emerald-300 hover:bg-neutral-900'
-                      }`}
-                    >
-                      <Radio className="w-4 h-4" />
-                      <span>wwsmobile-sx</span>
-                    </button>
+                    <div className="px-2.5 pt-1 pb-0.5 text-[10px] uppercase tracking-wider text-neutral-500">
+                      Módulos internos
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => navigateView('seta')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
                         currentView === 'seta'
                           ? 'bg-emerald-500 text-black font-bold'
                           : 'text-neutral-200 hover:bg-neutral-900'
@@ -520,7 +842,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => navigateView('sistemobile')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
+                      className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
                         currentView === 'sistemobile'
                           ? 'bg-emerald-500 text-black font-bold'
                           : 'text-neutral-200 hover:bg-neutral-900'
@@ -532,21 +854,8 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => navigateView('chromium')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
-                        currentView === 'chromium' || currentView === 'intent'
-                          ? 'bg-emerald-500 text-black font-bold'
-                          : 'text-neutral-200 hover:bg-neutral-900'
-                      }`}
-                    >
-                      <Search className="w-4 h-4" />
-                      <span>Chromium</span>
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => navigateView('inbox')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
+                      className={`w-full px-3 py-2 rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
                         currentView === 'inbox'
                           ? 'bg-emerald-500 text-black font-bold'
                           : 'text-neutral-200 hover:bg-neutral-900'
@@ -565,52 +874,46 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => navigateView('settings')}
-                      className={`w-full px-3 py-2.5 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
-                        currentView === 'settings'
+                      onClick={() => navigateView('chromium')}
+                      className={`w-full px-3 py-2 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
+                        currentView === 'chromium' || currentView === 'intent'
                           ? 'bg-emerald-500 text-black font-bold'
                           : 'text-neutral-200 hover:bg-neutral-900'
                       }`}
                     >
-                      <Settings className="w-4 h-4" />
-                      <span>Ajustes</span>
+                      <Lock className="w-4 h-4" />
+                      <span>Bóveda</span>
                     </button>
                   </div>
 
-                  {/* Logout */}
-                  <div className="pt-2 border-t border-neutral-800">
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="w-full px-3 py-2.5 rounded-xl bg-rose-950/40 hover:bg-rose-950/80 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      <span>Cerrar sesión</span>
-                    </button>
-                  </div>
+                  {account.isLoggedIn && (
+                    <div className="pt-2 border-t border-neutral-800">
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full px-3 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-950/80 border border-rose-500/40 text-rose-300 font-mono text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        <span>Cerrar sesión</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          </header>
-        )}
+          </div>
+        </header>
 
         {/* Main Content Area */}
-        <main className="flex-1 p-4 md:p-8 flex flex-col items-center justify-center">
-          {/* Public Second Page Route (/sistemobile.ai.studio/sx) */}
-          {currentView === 'wwsmobile-sx' && (
-            <SistemobileNetwork
-              account={account}
-              soul={soul}
-              memory={memory}
-              mode="wwsmobile-sx"
-              onBackToWwsmobile={() =>
-                navigateView(isInsideApp ? 'whatsapp' : 'home')
-              }
-            />
-          )}
-
-          {/* Login & 2-Step Registration Portal (NEVER shown once inside wwsmobile chat) */}
-          {currentView !== 'wwsmobile-sx' && !isInsideApp && (
+        <main
+          className={
+            currentView === 'whatsapp' || currentView === 'wwsmobile-sx'
+              ? 'flex-1 flex flex-col w-full min-h-0 px-2 sm:px-4 pt-2 pb-0'
+              : 'flex-1 p-4 md:p-6 flex flex-col items-center justify-center'
+          }
+        >
+          {/* Entrada / Login & 2-Step Registration Portal */}
+          {currentView === 'home' && (
             <WwsmobilePortal
               account={account}
               claimedHandles={claimedHandles}
@@ -620,11 +923,12 @@ export default function App() {
               onVerifyPhone={handleVerifyPhone}
               onClaimAiHandle={handleClaimAiHandle}
               onEnterWwsmobileChat={handleEnterWwsmobileChat}
+              onNavigateView={navigateView}
             />
           )}
 
-          {/* Inside App Views (Only accessible after onboarding & entering wwsmobile chat) */}
-          {isInsideApp && (currentView === 'whatsapp' || currentView === 'home') && (
+          {/* Chat de la entrada (ABIERTO) */}
+          {currentView === 'whatsapp' && (
             <WhatsAppClient
               aiHandle={account.aiHandle}
               userPhone={account.phoneNumber}
@@ -641,10 +945,37 @@ export default function App() {
               onOpenSetaStudio={handleAskSeta}
               sharedMessageFromSeta={sharedMessage}
               sharedMediaFromSeta={sharedMedia}
+              externalFilter={wexFilter}
+              onOpenLDtelChannel={(channelId, query) => {
+                setLdtelTargetChannelId(channelId || null);
+                setLdtelSearchFromWex(query || '');
+                navigateView('chatld');
+              }}
             />
           )}
 
-          {isInsideApp && currentView === 'settings' && (
+          {/* LDtel (Telegram de SXcaner integrado dentro de Wesxapp / LDtel) */}
+          {currentView === 'chatld' && (
+            <ChaTLDView
+              account={account}
+              onGoToEntryChat={() => navigateView('whatsapp')}
+              initialChannelId={ldtelTargetChannelId}
+              initialSearchQuery={ldtelSearchFromWex}
+            />
+          )}
+
+          {/* Chat del cubo (Desbloqueado) */}
+          {currentView === 'wwsmobile-sx' && (
+            <WwsmobileSxcaner
+              account={account}
+              onClose={() => navigateView('settings')}
+              onOpenWhatsApp={() => navigateView('whatsapp')}
+              onOpenChaTLD={() => navigateView('chatld')}
+              onOpenSettings={() => navigateView('settings')}
+            />
+          )}
+
+          {currentView === 'settings' && (
             <AccountSettings
               account={account}
               claimedHandles={claimedHandles}
@@ -654,17 +985,43 @@ export default function App() {
               onVerifyPhone={handleVerifyPhone}
               onLogout={handleLogout}
               onOpenWhatsApp={() => navigateView('whatsapp')}
+              onOpenSxcaner={() => navigateView('wwsmobile-sx')}
+              onClose={() => navigateView('whatsapp')}
             />
           )}
 
-          {isInsideApp && currentView === 'inbox' && (
+          {/* Instagram · Instavip (integrado, real, sin datos demo, sin GIA) */}
+          {currentView === 'instavip' && (
+            <InstavipApp
+              onBackToWesxapp={() => navigateView('whatsapp')}
+              defaultAuthorName={wexProfile.displayName || account.aiHandle || ''}
+            />
+          )}
+
+          {/* GIA · Scaner Muse AI - Solaris GAMETA Core (aislado y con carga diferida) */}
+          {currentView === 'gia-muse' && (
+            <Suspense
+              fallback={
+                <div className="w-full max-w-4xl mx-auto rounded-2xl border border-amber-500/35 bg-[#090704]/95 p-8 text-center text-sm text-amber-200 shadow-[0_0_24px_rgba(245,158,11,0.15)]">
+                  Cargando módulo GIA · Scaner Muse AI - Solaris GAMETA Core...
+                </div>
+              }
+            >
+              <ScanerMuseAiView
+                onBack={() => navigateView('whatsapp')}
+                userLabel={wexProfile.displayName || account.aiHandle || ''}
+              />
+            </Suspense>
+          )}
+
+          {currentView === 'inbox' && (
             <MsncorreodigitalInboxPanel
               account={account}
               onMarkInboxRead={handleMarkInboxRead}
             />
           )}
 
-          {isInsideApp && currentView === 'seta' && (
+          {currentView === 'seta' && (
             <SetaEngine
               aiHandle={account.aiHandle}
               soul={soul}
@@ -680,7 +1037,7 @@ export default function App() {
             />
           )}
 
-          {isInsideApp && currentView === 'sistemobile' && (
+          {currentView === 'sistemobile' && (
             <SistemobileNetwork
               account={account}
               soul={soul}
@@ -688,63 +1045,21 @@ export default function App() {
             />
           )}
 
-          {isInsideApp && (currentView === 'chromium' || currentView === 'intent') && (
-            <div className="w-full max-w-6xl mx-auto space-y-4">
-              <div className="flex items-center gap-2 bg-neutral-950/85 border border-emerald-500/30 p-1.5 rounded-xl w-fit text-xs font-mono">
-                <button
-                  onClick={() => navigateView('chromium')}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer ${
-                    currentView === 'chromium'
-                      ? 'bg-emerald-500 text-black font-bold'
-                      : 'text-neutral-300 hover:text-white'
-                  }`}
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>Chromium IntentHandler.java</span>
-                </button>
-                <button
-                  onClick={() => navigateView('intent')}
-                  className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer ${
-                    currentView === 'intent'
-                      ? 'bg-emerald-500 text-black font-bold'
-                      : 'text-neutral-300 hover:text-white'
-                  }`}
-                >
-                  <Terminal className="w-3.5 h-3.5" />
-                  <span>Intent Studio Debugger</span>
-                </button>
-              </div>
-              {currentView === 'chromium' ? (
-                <ChromiumCodeSearch onAskSeta={handleAskSeta} />
-              ) : (
-                <IntentStudio onAskSeta={handleAskSeta} />
-              )}
-            </div>
+          {(currentView === 'chromium' || currentView === 'intent') && (
+            <VaultView
+              account={account}
+              wexPhone={wexProfile.phoneNumber}
+              onAskSeta={handleAskSeta}
+              onOpenLDtel={() => navigateView('chatld')}
+              onOpenWhatsApp={() => navigateView('whatsapp')}
+              initialSubTab={currentView === 'intent' ? 'intent' : 'sync'}
+            />
           )}
         </main>
       </div>
 
-      {/* Bottom-Left Quick Button: wwsmobile-sx (Shown once inside wwsmobile chat) */}
-      {isInsideApp && (
-        <button
-          type="button"
-          onClick={() =>
-            navigateView(currentView === 'wwsmobile-sx' ? 'whatsapp' : 'wwsmobile-sx')
-          }
-          className={`fixed bottom-5 left-5 z-40 px-4 py-2.5 rounded-xl font-mono text-xs font-bold flex items-center gap-2 transition-all shadow-[0_0_20px_rgba(0,255,102,0.35)] cursor-pointer border ${
-            currentView === 'wwsmobile-sx'
-              ? 'bg-emerald-500 text-black border-emerald-300'
-              : 'bg-neutral-950/95 hover:bg-neutral-900 text-emerald-300 border-emerald-500/60'
-          }`}
-          title="Ir a /sistemobile.ai.studio/sx (wwsmobile-sx)"
-        >
-          <Radio className="w-4 h-4" />
-          <span>wwsmobile-sx</span>
-        </button>
-      )}
-
-      {/* Draggable Floating AI Globe — active once inside wwsmobile chat */}
-      {isInsideApp && showFloatingGlobe && (
+      {/* Círculo de la IA en la página de inicio (y opt-in si se activa) */}
+      {(currentView === 'home' || showFloatingGlobe) && (
         <FloatingAiGlobe
           aiHandle={account.aiHandle}
           soul={soul}
@@ -752,6 +1067,36 @@ export default function App() {
           identity={identity}
           onExpandStudio={() => navigateView('seta')}
           onAddMemory={(content) => handleAddMemory('Facts', content)}
+          onOpenCubeChat={() => navigateView('wwsmobile-sx')}
+        />
+      )}
+
+      {wexSettingsOpen && (
+        <WexSettingsPage
+          isOpen={wexSettingsOpen}
+          onClose={() => setWexSettingsOpen(false)}
+          account={account}
+          profile={wexProfile}
+          currentAvatarUrl={profileAvatar}
+          onSaveProfile={(next) => {
+            setWexProfile(next);
+            if (next.photoUrl) {
+              setProfileAvatar(next.photoUrl);
+              try {
+                localStorage.setItem('wesxapp_profile_avatar', next.photoUrl);
+              } catch {}
+            }
+          }}
+        />
+      )}
+
+      {cubeSettingsOpen && (
+        <CubeSettingsModal
+          isOpen={cubeSettingsOpen}
+          onClose={() => setCubeSettingsOpen(false)}
+          onOpenGeneralSettings={() => navigateView('settings')}
+          onOpenWhatsApp={() => navigateView('whatsapp')}
+          onOpenChaTLD={() => navigateView('chatld')}
         />
       )}
     </div>

@@ -27,6 +27,7 @@ interface FloatingAiGlobeProps {
   identity: IdentityConfig;
   onExpandStudio: () => void;
   onAddMemory?: (content: string) => void;
+  onOpenCubeChat?: () => void;
 }
 
 export const FloatingAiGlobe: React.FC<FloatingAiGlobeProps> = ({
@@ -36,6 +37,7 @@ export const FloatingAiGlobe: React.FC<FloatingAiGlobeProps> = ({
   identity,
   onExpandStudio,
   onAddMemory,
+  onOpenCubeChat,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState<{ x: number; y: number }>({
@@ -234,11 +236,11 @@ export const FloatingAiGlobe: React.FC<FloatingAiGlobeProps> = ({
           className="touch-none relative w-16 h-16 rounded-full p-1 bg-gradient-to-tr from-emerald-400 via-cyan-400 to-purple-500 shadow-[0_0_25px_rgba(0,255,102,0.55)] hover:scale-105 active:scale-95 transition-transform cursor-grab active:cursor-grabbing group"
           title={`Arrastra o toca para abrir ${aiHandle}@wwsmobile.ai`}
         >
-          <div className="w-full h-full rounded-full overflow-hidden bg-neutral-950 flex items-center justify-center">
+          <div className="w-full h-full rounded-full overflow-hidden bg-neutral-950 flex items-center justify-center p-0.5">
             <img
-              src="/assets/aistudio/Meta_AI_888779107_1163346239589918_268526040965695762_n_20261202_064329_b36c59eb.gif"
+              src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
               alt="Globo IA"
-              className="w-full h-full object-cover pointer-events-none"
+              className="w-full h-full object-cover rounded-full pointer-events-none"
             />
           </div>
           <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full bg-neutral-950 border border-emerald-500/60 text-[9px] font-mono text-emerald-300 whitespace-nowrap shadow">
@@ -260,7 +262,7 @@ export const FloatingAiGlobe: React.FC<FloatingAiGlobeProps> = ({
           <div className="px-4 py-3 bg-neutral-900/95 border-b border-emerald-500/20 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src="/assets/aistudio/Meta_AI_888779107_1163346239589918_268526040965695762_n_20261202_064329_b36c59eb.gif"
+                src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
                 alt="IA"
                 className="w-8 h-8 rounded-full object-cover border border-emerald-400/50 shrink-0"
               />
@@ -314,6 +316,34 @@ export const FloatingAiGlobe: React.FC<FloatingAiGlobeProps> = ({
 
           {/* Messages */}
           <div className="flex-1 p-3 overflow-y-auto space-y-3 text-xs">
+            {/* Nodo Cubo Verde status message */}
+            <div className="rounded-2xl p-3 bg-black/65 border border-[#00ff66]/45 text-neutral-100 space-y-1.5 shadow-[0_0_12px_rgba(0,255,102,0.12)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono font-bold text-[#00ff66]">
+                  Nodo Cubo Verde
+                </span>
+                <span className="text-[10px] font-mono text-emerald-300 bg-emerald-950/80 border border-[#00ff66]/40 px-1.5 py-0.5 rounded-full">
+                  Activo
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-neutral-100">
+                El Chat del cubo está desbloqueado y activo. Usa las pestañas de Chats, Estados,
+                Comunidades y Llamadas.
+              </p>
+              {onOpenCubeChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    onOpenCubeChat();
+                  }}
+                  className="mt-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 via-orange-600 to-red-600 hover:brightness-110 text-white font-mono font-bold text-[10px] cursor-pointer"
+                >
+                  Abrir Chat del cubo
+                </button>
+              )}
+            </div>
+
             {messages.map((m) => (
               <div
                 key={m.id}

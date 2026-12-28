@@ -218,7 +218,7 @@ export const SetaEngine: React.FC<SetaEngineProps> = ({
             <div className="relative w-20 h-20 md:w-24 md:h-24 shrink-0 flex items-center justify-center">
               <div className="absolute inset-0 rounded-2xl bg-emerald-500/20 blur-xl animate-pulse" />
               <img
-                src="/assets/aistudio/Meta_AI_888779107_1163346239589918_268526040965695762_n_20261202_064329_b36c59eb.gif"
+                src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
                 alt="§ETA ★ Logo"
                 className="relative z-10 w-full h-full object-contain rounded-full border border-emerald-400/50 filter drop-shadow-[0_0_15px_#00ff66]"
               />
@@ -364,7 +364,7 @@ export const SetaEngine: React.FC<SetaEngineProps> = ({
                       <span className="text-xs font-mono font-bold text-emerald-400">TÚ</span>
                     ) : (
                       <img
-                        src="/assets/aistudio/Meta_AI_888779107_1163346239589918_268526040965695762_n_20261202_064329_b36c59eb.gif"
+                        src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
                         alt="§ETA ★"
                         className="w-full h-full object-cover"
                       />

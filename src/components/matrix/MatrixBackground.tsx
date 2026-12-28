@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sliders, Play, Pause, Zap, Eye, RotateCcw, Sparkles } from 'lucide-react';
+import { Sliders, Play, Pause, Zap, Eye, RotateCcw, Sparkles, CircleDot, Activity, ShieldCheck } from 'lucide-react';
 import { MatrixSettings } from '../../types';
 
 interface MatrixBackgroundProps {
@@ -8,10 +8,210 @@ interface MatrixBackgroundProps {
   showHud?: boolean;
 }
 
+export interface MatrixHudPanelProps {
+  settings: MatrixSettings;
+  onUpdateSettings: (settings: Partial<MatrixSettings>) => void;
+  onClose?: () => void;
+}
+
+export const MatrixHudPanel: React.FC<MatrixHudPanelProps> = ({
+  settings,
+  onUpdateSettings,
+  onClose,
+}) => {
+  const [showMatrixRadar, setShowMatrixRadar] = useState(false);
+
+  return (
+    <div className="w-full sm:w-80 p-4 bg-neutral-950/95 backdrop-blur-xl border border-emerald-500/50 rounded-xl shadow-[0_0_25px_rgba(0,255,102,0.3)] text-xs font-mono text-neutral-200">
+      <div className="flex items-start justify-between pb-3 border-b border-emerald-500/20 mb-3">
+        <div className="flex items-center gap-2 text-emerald-400 font-semibold tracking-wide">
+          <Sparkles className="w-4 h-4 text-emerald-400" />
+          <span>{showMatrixRadar ? 'MATRIX MONITOR // §ETA' : 'MATRIX CONTROL // §ETA'}</span>
+        </div>
+        {/* Columna derecha: botón x para cerrar y abajo el círculo con un punto en medio */}
+        <div className="flex flex-col items-end gap-1.5">
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-neutral-400 hover:text-white px-2 py-0.5 rounded text-xs hover:bg-neutral-800 transition-colors cursor-pointer"
+              title="Cerrar cuadro"
+            >
+              ✕
+            </button>
+          )}
+          {/* Círculo con punto en medio abajo de la x */}
+          <button
+            type="button"
+            onClick={() => setShowMatrixRadar((prev) => !prev)}
+            className={`p-1.5 rounded-lg border transition-all cursor-pointer flex items-center justify-center ${
+              showMatrixRadar
+                ? 'bg-[#00ff66] text-black border-[#55ff99] shadow-[0_0_12px_#00ff66]'
+                : 'bg-neutral-900 text-[#00ff66] border-emerald-500/40 hover:bg-neutral-800 hover:border-[#00ff66]'
+            }`}
+            title="Alternar monitor de telemetría del mismo tamaño del cuadro"
+          >
+            <CircleDot className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {showMatrixRadar ? (
+        /* Vista de telemetría y radar del mismo tamaño del cuadro */
+        <div className="space-y-3">
+          <div className="p-2.5 rounded-lg bg-neutral-900/90 border border-emerald-500/30 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-neutral-400 flex items-center gap-1.5">
+                <Activity className="w-3.5 h-3.5 text-emerald-400" />
+                Estado del Flujo:
+              </span>
+              <span className="text-emerald-400 font-bold">
+                {settings.paused ? 'PAUSADO' : 'ACTIVO'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-neutral-400">Paleta actual:</span>
+              <span className="text-white font-bold capitalize">{settings.color}</span>
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-neutral-400">Intensidad Neón:</span>
+              <span className="text-emerald-300 font-bold uppercase">{settings.glow}</span>
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-neutral-400">Circuitos Delta:</span>
+              <span className={settings.showCircuits ? 'text-emerald-400 font-bold' : 'text-neutral-500'}>
+                {settings.showCircuits ? 'CONECTADOS' : 'DESACTIVADOS'}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-[11px] text-neutral-300 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>Sincronización Matrix §ETA activa en Wesxapp / LDtel.</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowMatrixRadar(false)}
+            className="w-full py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-black font-bold border border-emerald-500/40 text-[11px] transition-colors cursor-pointer text-center"
+          >
+            ← Volver a controles de velocidad y color
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Speed Control */}
+          <div className="mb-3">
+        <div className="flex justify-between text-neutral-400 mb-1">
+          <span>Velocidad de Lluvia</span>
+          <span className="text-emerald-400 font-bold">{settings.speed}x</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {[0.6, 1.0, 1.8].map((s) => (
+            <button
+              type="button"
+              key={s}
+              onClick={() => onUpdateSettings({ speed: s })}
+              className={`py-1 rounded text-center transition-colors cursor-pointer ${
+                settings.speed === s
+                  ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/60 font-bold'
+                  : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400'
+              }`}
+            >
+              {s === 0.6 ? 'Tranquilo' : s === 1.0 ? 'Normal' : 'Turbo'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Glow Mode */}
+      <div className="mb-3">
+        <div className="flex justify-between text-neutral-400 mb-1">
+          <span>Intensidad de Neón</span>
+          <span className="text-emerald-400 uppercase">{settings.glow}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-1">
+          {(['subtle', 'vivid', 'ultra'] as const).map((g) => (
+            <button
+              type="button"
+              key={g}
+              onClick={() => onUpdateSettings({ glow: g })}
+              className={`py-1 rounded text-center capitalize transition-colors cursor-pointer ${
+                settings.glow === g
+                  ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/60 font-bold'
+                  : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400'
+              }`}
+            >
+              {g === 'subtle' ? 'Suave' : g === 'vivid' ? 'Vívido' : 'Ultra'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Color Theme */}
+      <div className="mb-3">
+        <div className="text-neutral-400 mb-1">Tonalidad Cyber</div>
+        <div className="grid grid-cols-3 gap-1">
+          {[
+            { id: 'neon-green', name: 'Neón Verde', color: '#00ff66' },
+            { id: 'cyber-emerald', name: 'Esmeralda', color: '#05ffa1' },
+            { id: 'electric-cyan', name: 'Cian', color: '#00f0ff' },
+          ].map((c) => (
+            <button
+              type="button"
+              key={c.id}
+              onClick={() => onUpdateSettings({ color: c.id as any })}
+              className={`flex items-center justify-center gap-1.5 py-1 rounded text-center transition-colors cursor-pointer ${
+                settings.color === c.id
+                  ? 'bg-neutral-800 border border-emerald-400 text-white font-bold'
+                  : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400'
+              }`}
+            >
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />
+              <span className="truncate">{c.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Circuit Board Toggle & Pause */}
+      <div className="flex items-center justify-between pt-2 border-t border-emerald-500/20 text-xs">
+        <button
+          type="button"
+          onClick={() => onUpdateSettings({ showCircuits: !settings.showCircuits })}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors cursor-pointer ${
+            settings.showCircuits
+              ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50'
+              : 'bg-neutral-900 text-neutral-400'
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5" />
+          <span>Circuitos Delta</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onUpdateSettings({ paused: !settings.paused })}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors cursor-pointer ${
+            settings.paused
+              ? 'bg-amber-950 text-amber-300 border border-amber-500/50'
+              : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
+          }`}
+        >
+          {settings.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+          <span>{settings.paused ? 'Reanudar' : 'Pausar'}</span>
+        </button>
+      </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
   settings,
   onUpdateSettings,
-  showHud = true,
+  showHud = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const circuitCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -265,12 +465,35 @@ export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
 
   return (
     <>
+      {/* Architectural Matrix Cyber Stream Base Layer (Screenshot 2) with Neon Green Color Grade */}
+      <div
+        className="fixed inset-0 pointer-events-none z-0 overflow-hidden"
+        style={{
+          backgroundColor: '#050b07',
+        }}
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-45 mix-blend-screen transition-opacity duration-700 pointer-events-none"
+          style={{
+            backgroundImage: `url('/assets/aistudio/Screenshot_2026-11-03-23-24-06-94_40deb401b9ffe8e1df2f1cc5ba480b12_e4540e44_e4540e44_e4540e44.jpg')`,
+            filter: 'hue-rotate(65deg) saturate(280%) brightness(0.9) contrast(1.2)',
+          }}
+        />
+        {/* Neon Green Ambient Architectural Glow Overlay */}
+        <div
+          className="absolute inset-0 pointer-events-none mix-blend-color opacity-50"
+          style={{
+            backgroundColor: '#00ff66',
+          }}
+        />
+      </div>
+
       {/* Background Matrix Canvas */}
       <canvas
         ref={canvasRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        className="fixed inset-0 pointer-events-auto z-0 opacity-80"
+        className="fixed inset-0 pointer-events-auto z-0 opacity-75"
         style={{ mixBlendMode: 'screen' }}
       />
 
@@ -287,7 +510,7 @@ export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
         className="fixed inset-0 pointer-events-none z-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 50%, rgba(5, 11, 7, 0.4) 0%, rgba(5, 11, 7, 0.9) 85%, #050b07 100%)',
+            'radial-gradient(circle at 50% 50%, rgba(5, 11, 7, 0.3) 0%, rgba(5, 11, 7, 0.85) 85%, #050b07 100%)',
         }}
       />
 
@@ -304,118 +527,11 @@ export const MatrixBackground: React.FC<MatrixBackgroundProps> = ({
               <span>Matrix HUD</span>
             </button>
           ) : (
-            <div className="w-80 p-4 bg-neutral-950/95 backdrop-blur-xl border border-emerald-500/40 rounded-xl shadow-2xl text-xs font-mono text-neutral-200">
-              <div className="flex items-center justify-between pb-3 border-b border-emerald-500/20 mb-3">
-                <div className="flex items-center gap-2 text-emerald-400 font-semibold tracking-wide">
-                  <Sparkles className="w-4 h-4" />
-                  <span>MATRIX CONTROL // §ETA</span>
-                </div>
-                <button
-                  onClick={() => setIsHudOpen(false)}
-                  className="text-neutral-400 hover:text-white px-2 py-0.5 rounded text-xs hover:bg-neutral-800"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Speed Control */}
-              <div className="mb-3">
-                <div className="flex justify-between text-neutral-400 mb-1">
-                  <span>Velocidad de Lluvia</span>
-                  <span className="text-emerald-400 font-bold">{settings.speed}x</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {[0.6, 1.0, 1.8].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => onUpdateSettings({ speed: s })}
-                      className={`py-1 rounded text-center transition-colors ${
-                        settings.speed === s
-                          ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/60 font-bold'
-                          : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400'
-                      }`}
-                    >
-                      {s === 0.6 ? 'Tranquilo' : s === 1.0 ? 'Normal' : 'Turbo'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Glow Mode */}
-              <div className="mb-3">
-                <div className="flex justify-between text-neutral-400 mb-1">
-                  <span>Intensidad de Neón</span>
-                  <span className="text-emerald-400 uppercase">{settings.glow}</span>
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {(['subtle', 'vivid', 'ultra'] as const).map((g) => (
-                    <button
-                      key={g}
-                      onClick={() => onUpdateSettings({ glow: g })}
-                      className={`py-1 rounded text-center capitalize transition-colors ${
-                        settings.glow === g
-                          ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/60 font-bold'
-                          : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400'
-                      }`}
-                    >
-                      {g === 'subtle' ? 'Suave' : g === 'vivid' ? 'Vívido' : 'Ultra'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Color Theme */}
-              <div className="mb-3">
-                <div className="text-neutral-400 mb-1">Tonalidad Cyber</div>
-                <div className="grid grid-cols-3 gap-1">
-                  {[
-                    { id: 'neon-green', name: 'Neón Verde', color: '#00ff66' },
-                    { id: 'cyber-emerald', name: 'Esmeralda', color: '#05ffa1' },
-                    { id: 'electric-cyan', name: 'Cian', color: '#00f0ff' },
-                  ].map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => onUpdateSettings({ color: c.id as any })}
-                      className={`flex items-center justify-center gap-1.5 py-1 rounded text-center transition-colors ${
-                        settings.color === c.id
-                          ? 'bg-neutral-800 border border-emerald-400 text-white font-bold'
-                          : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400'
-                      }`}
-                    >
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />
-                      <span className="truncate">{c.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Circuit Board Toggle & Pause */}
-              <div className="flex items-center justify-between pt-2 border-t border-emerald-500/20 text-xs">
-                <button
-                  onClick={() => onUpdateSettings({ showCircuits: !settings.showCircuits })}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
-                    settings.showCircuits
-                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50'
-                      : 'bg-neutral-900 text-neutral-400'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Circuitos Delta</span>
-                </button>
-
-                <button
-                  onClick={() => onUpdateSettings({ paused: !settings.paused })}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
-                    settings.paused
-                      ? 'bg-amber-950 text-amber-300 border border-amber-500/50'
-                      : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'
-                  }`}
-                >
-                  {settings.paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                  <span>{settings.paused ? 'Reanudar' : 'Pausar'}</span>
-                </button>
-              </div>
-            </div>
+            <MatrixHudPanel
+              settings={settings}
+              onUpdateSettings={onUpdateSettings}
+              onClose={() => setIsHudOpen(false)}
+            />
           )}
         </div>
       )}

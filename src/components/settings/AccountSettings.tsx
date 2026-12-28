@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Settings,
-  UserCheck,
   CheckCircle2,
   XCircle,
   Sparkles,
@@ -10,9 +9,16 @@ import {
   Shield,
   LogOut,
   MessageSquare,
+  ArrowRight,
+  ArrowLeft,
+  CircleDot,
+  Users,
+  Unlock,
+  X,
 } from 'lucide-react';
 import { MsndigitalAccount } from '../../types';
 import { RESERVED_AI_HANDLES } from '../../data/aiBrainDefaults';
+import { GreenCubeLogo, WwsmobileSxcaner } from '../sxcaner/WwsmobileSxcaner';
 
 interface AccountSettingsProps {
   account: MsndigitalAccount;
@@ -23,6 +29,8 @@ interface AccountSettingsProps {
   onVerifyPhone: (phone: string) => void;
   onLogout: () => void;
   onOpenWhatsApp: () => void;
+  onOpenSxcaner?: () => void;
+  onClose?: () => void;
 }
 
 export const AccountSettings: React.FC<AccountSettingsProps> = ({
@@ -34,7 +42,10 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
   onVerifyPhone,
   onLogout,
   onOpenWhatsApp,
+  onOpenSxcaner,
+  onClose,
 }) => {
+  const [showSxcanerModal, setShowSxcanerModal] = useState(false);
   const [nameInput, setNameInput] = useState(account.aiHandle || '');
   const [phoneInput, setPhoneInput] = useState(account.phoneNumber || '+52 ');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -100,31 +111,130 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-6 font-sans">
-      {/* Header */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-neutral-950/85 backdrop-blur-xl p-6 shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-800 mb-6">
+    <div className="fixed inset-0 z-50 bg-[#040c08]/97 backdrop-blur-2xl overflow-y-auto text-white font-sans">
+      <div className="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_15%_15%,rgba(0,255,102,0.12),transparent_45%),radial-gradient(circle_at_85%_85%,rgba(234,88,12,0.08),transparent_50%)]" />
+
+      <div className="relative z-10 min-h-screen w-full max-w-6xl mx-auto flex flex-col px-4 sm:px-6 lg:px-8 py-5 pb-12 gap-6">
+        {/* Top Branch Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-emerald-500/25">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-              <Settings className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Ajustes · Cuentas</h2>
-              <p className="text-xs text-neutral-400">
-                Configura tu cuenta personal sin número (@wwsmobile.ai), correo msncorreodigital y teléfono
-              </p>
+            <button
+              type="button"
+              onClick={onClose || onOpenWhatsApp}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-neutral-900/85 hover:bg-neutral-800 border border-emerald-500/35 text-xs font-mono text-emerald-300 cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Volver</span>
+            </button>
+
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                <Settings className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white">
+                  Ajustes Generales · Wesxapp / LDtel
+                </h2>
+                <p className="text-xs text-neutral-400">
+                  Configura tu cuenta personal (@wwsmobile.ai), correo msncorreodigital y teléfono
+                </p>
+              </div>
             </div>
           </div>
 
-          {account.isLoggedIn && (
+          <div className="flex items-center gap-2">
+            {account.isLoggedIn && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-rose-950/60 border border-neutral-700 hover:border-rose-500/50 text-xs text-neutral-300 hover:text-rose-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Cerrar sesión</span>
+              </button>
+            )}
             <button
-              onClick={onLogout}
-              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-rose-950/60 border border-neutral-700 hover:border-rose-500/50 text-xs text-neutral-300 hover:text-rose-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+              type="button"
+              onClick={onClose || onOpenWhatsApp}
+              className="p-2 rounded-xl bg-neutral-900/85 hover:bg-neutral-800 border border-emerald-500/30 text-neutral-300 hover:text-white cursor-pointer"
+              title="Cerrar"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Cerrar sesión</span>
+              <X className="w-4 h-4" />
             </button>
-          )}
+          </div>
+        </div>
+
+        {/* Full-width main content */}
+        <div className="w-full rounded-2xl border border-emerald-500/30 bg-neutral-950/80 backdrop-blur-xl p-5 sm:p-6 shadow-2xl">
+          {/* Chat del cubo (Cubo verde) — Totalmente desbloqueado y sin candado */}
+          <div className="mb-6 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-[#041a0d] via-neutral-950 to-[#021308] border-2 border-[#00ff66]/55 shadow-[0_0_28px_rgba(0,255,102,0.2)] relative overflow-hidden">
+            <div className="absolute inset-0 opacity-10 pointer-events-none bg-[radial-gradient(#00ff66_1px,transparent_1px)] [background-size:18px_18px]" />
+
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="flex items-start gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-black border-2 border-[#00ff66] flex items-center justify-center p-2 shadow-[0_0_22px_rgba(0,255,102,0.45)] shrink-0 relative">
+                <GreenCubeLogo className="w-9 h-9" />
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-black text-white font-mono tracking-wide">
+                    Chat del cubo
+                  </h3>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-[#00ff66]/75 text-[10px] font-mono font-bold text-[#00ff66]">
+                    <Unlock className="w-3 h-3" />
+                    <span>Desbloqueado · Acceso libre</span>
+                  </span>
+                </div>
+                <div className="text-xs font-mono text-emerald-300 font-semibold mt-0.5">
+                  Espacio del cubo verde · Abierto
+                </div>
+                <p className="text-xs text-neutral-300 mt-1 max-w-2xl leading-relaxed">
+                  La entrada al Chat del cubo está completamente desbloqueada y sin candado. Entra
+                  directo a Chats, Estados, Comunidades y Llamadas.
+                </p>
+
+                <div className="flex flex-wrap gap-1.5 mt-3">
+                  {[
+                    { icon: MessageSquare, label: 'Chats' },
+                    { icon: CircleDot, label: 'Estados' },
+                    { icon: Users, label: 'Comunidades' },
+                    { icon: Phone, label: 'Llamadas' },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <span
+                        key={item.label}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/55 border border-[#00ff66]/35 text-[11px] font-mono text-emerald-100"
+                      >
+                        <Icon className="w-3 h-3 text-[#00ff66]" />
+                        <span>{item.label}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenSxcaner) {
+                    onOpenSxcaner();
+                  } else {
+                    setShowSxcanerModal(true);
+                  }
+                }}
+                className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 hover:brightness-110 border border-amber-200 text-white font-extrabold text-xs sm:text-sm font-mono tracking-wide flex items-center justify-center gap-2.5 transition-all cursor-pointer shadow-[0_0_20px_rgba(234,88,12,0.45)]"
+                title="Entrar al Chat del cubo"
+              >
+                <GreenCubeLogo className="w-4 h-4" glow={false} />
+                <span>Entrar al Chat del cubo</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Section 1: Cuenta personal sin número (@wwsmobile.ai) */}
@@ -214,7 +324,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
                     className="px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-emerald-300 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Ir a wwsmobile chat</span>
+                    <span>Ir al Chat de la entrada</span>
                   </button>
                 </div>
               )}
@@ -274,7 +384,19 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({
             </div>
           </form>
         </div>
+        </div>
       </div>
+
+      {/* Modal Overlay for wwsmobile sxcaner */}
+      {showSxcanerModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-5 bg-black/90 backdrop-blur-md animate-fadeIn">
+          <WwsmobileSxcaner
+            account={account}
+            onClose={() => setShowSxcanerModal(false)}
+            onOpenWhatsApp={onOpenWhatsApp}
+          />
+        </div>
+      )}
     </div>
   );
 };

@@ -58,8 +58,8 @@ export const SistemobileNetwork: React.FC<SistemobileNetworkProps> = ({
       const res = await fetch('/api/sistemobile/posts');
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data.posts) && data.posts.length > 0) {
-          setPosts([...data.posts, ...INITIAL_SISTEMOBILE_POSTS]);
+        if (Array.isArray(data.posts)) {
+          setPosts(data.posts);
         }
       }
     } catch {
@@ -125,7 +125,7 @@ export const SistemobileNetwork: React.FC<SistemobileNetworkProps> = ({
 
       const data = await res.json();
       if (res.ok && Array.isArray(data.posts)) {
-        setPosts([...data.posts, ...INITIAL_SISTEMOBILE_POSTS]);
+        setPosts(data.posts);
       } else if (res.ok && data.reply) {
         const botReply: SocialNetworkPost = {
           id: `bot-${Date.now()}`,
@@ -297,48 +297,57 @@ export const SistemobileNetwork: React.FC<SistemobileNetworkProps> = ({
 
           {/* Posts Feed */}
           <div className="space-y-3">
-            {posts.map((post) => (
-              <div
-                key={post.id}
-                className={`rounded-2xl border p-4 transition-all ${
-                  post.isBot
-                    ? 'bg-neutral-950/90 border-emerald-500/35'
-                    : 'bg-neutral-950/80 border-neutral-800'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-full bg-neutral-900 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-                      {post.isBot ? <Bot className="w-4 h-4" /> : <Users className="w-4 h-4" />}
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <span>{post.authorName}</span>
-                        <span className="font-mono font-normal text-emerald-400">
-                          {post.authorHandle}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-neutral-400">{post.badge}</div>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-neutral-500">{post.timestamp}</span>
-                </div>
-
-                <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed whitespace-pre-wrap">
-                  {post.content}
+            {posts.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-emerald-500/30 bg-neutral-950/70 p-8 text-center space-y-2">
+                <p className="text-sm font-semibold text-white">Aún no hay publicaciones en Sistemobile</p>
+                <p className="text-xs text-neutral-400">
+                  Escribe un mensaje arriba y pulsa Transmitir para iniciar la conversación real en este canal.
                 </p>
-
-                <div className="mt-3 pt-2 border-t border-neutral-800/70 flex items-center gap-4 text-xs text-neutral-400">
-                  <button
-                    onClick={() => handleLike(post.id)}
-                    className="flex items-center gap-1.5 hover:text-rose-400 transition-colors cursor-pointer"
-                  >
-                    <Heart className="w-3.5 h-3.5" />
-                    <span className="font-mono tabular-nums">{post.likes}</span>
-                  </button>
-                </div>
               </div>
-            ))}
+            ) : (
+              posts.map((post) => (
+                <div
+                  key={post.id}
+                  className={`rounded-2xl border p-4 transition-all ${
+                    post.isBot
+                      ? 'bg-neutral-950/90 border-emerald-500/35'
+                      : 'bg-neutral-950/80 border-neutral-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-full bg-neutral-900 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                        {post.isBot ? <Bot className="w-4 h-4" /> : <Users className="w-4 h-4" />}
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <span>{post.authorName}</span>
+                          <span className="font-mono font-normal text-emerald-400">
+                            {post.authorHandle}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-neutral-400">{post.badge}</div>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-mono text-neutral-500">{post.timestamp}</span>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed whitespace-pre-wrap">
+                    {post.content}
+                  </p>
+
+                  <div className="mt-3 pt-2 border-t border-neutral-800/70 flex items-center gap-4 text-xs text-neutral-400">
+                    <button
+                      onClick={() => handleLike(post.id)}
+                      className="flex items-center gap-1.5 hover:text-rose-400 transition-colors cursor-pointer"
+                    >
+                      <Heart className="w-3.5 h-3.5" />
+                      <span className="font-mono tabular-nums">{post.likes}</span>
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
 

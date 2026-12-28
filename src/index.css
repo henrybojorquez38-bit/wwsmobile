@@ -57,3 +57,173 @@
 .animate-circuit-pulse {
   animation: pulseCircuit 3s ease-in-out infinite;
 }
+
+/* Scanner line sweep downward */
+@keyframes scanlineDown {
+  0% {
+    top: 0%;
+    opacity: 0.2;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 98%;
+    opacity: 0.2;
+  }
+}
+
+.animate-scanline {
+  animation: scanlineDown 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* White aura flow */
+@keyframes auraPulse {
+  0%, 100% {
+    box-shadow: 0 0 45px rgba(255, 255, 255, 0.35), 0 0 90px rgba(0, 255, 102, 0.4), inset 0 0 25px rgba(255, 255, 255, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 65px rgba(255, 255, 255, 0.55), 0 0 120px rgba(0, 255, 102, 0.6), inset 0 0 35px rgba(255, 255, 255, 0.35);
+  }
+}
+
+.aura-white-flow {
+  animation: auraPulse 3.5s ease-in-out infinite;
+}
+
+/* 4-pointed star twinkle */
+@keyframes starTwinkle {
+  0%, 100% {
+    transform: scale(0.85) rotate(0deg);
+    opacity: 0.6;
+    filter: drop-shadow(0 0 4px #ffffff);
+  }
+  50% {
+    transform: scale(1.25) rotate(45deg);
+    opacity: 1;
+    filter: drop-shadow(0 0 12px #ffffff) drop-shadow(0 0 20px #00ff66);
+  }
+}
+
+.animate-star-twinkle {
+  animation: starTwinkle 2.5s ease-in-out infinite;
+}
+
+/* Floating white Android logos inside LDtel */
+@keyframes floatAndroid {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--android-rot, 0deg));
+  }
+  33% {
+    transform: translate3d(8px, -14px, 0) rotate(calc(var(--android-rot, 0deg) + 8deg));
+  }
+  66% {
+    transform: translate3d(-7px, -6px, 0) rotate(calc(var(--android-rot, 0deg) - 6deg));
+  }
+}
+
+.animate-float-android {
+  animation: floatAndroid var(--android-dur, 7s) ease-in-out infinite;
+  animation-delay: var(--android-delay, 0s);
+}
+
+/* 3D QR telemetry floating tilt */
+@keyframes qrFloat3d {
+  0%, 100% {
+    transform: rotateX(10deg) rotateY(-12deg) translateY(0px);
+  }
+  50% {
+    transform: rotateX(-6deg) rotateY(12deg) translateY(-6px);
+  }
+}
+
+.animate-qr-3d {
+  transform-style: preserve-3d;
+  animation: qrFloat3d 6s ease-in-out infinite;
+}
+
+/* Celestial silver aura around the 3D QR telemetry box */
+@keyframes celestialSilverAura {
+  0%, 100% {
+    box-shadow:
+      0 0 22px rgba(226, 232, 240, 0.65),
+      0 0 48px rgba(186, 230, 253, 0.45),
+      0 0 72px rgba(0, 212, 255, 0.35),
+      inset 0 0 20px rgba(241, 245, 249, 0.3);
+  }
+  50% {
+    box-shadow:
+      0 0 34px rgba(255, 255, 255, 0.85),
+      0 0 68px rgba(203, 213, 225, 0.65),
+      0 0 96px rgba(0, 229, 255, 0.55),
+      inset 0 0 28px rgba(255, 255, 255, 0.42);
+  }
+}
+
+.celestial-silver-aura {
+  animation: celestialSilverAura 3.4s ease-in-out infinite;
+}
+
+/* Energetic neon-blue scan line inside QR telemetry box */
+@keyframes qrEnergyScan {
+  0% {
+    top: 4%;
+    opacity: 0.25;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    top: 94%;
+    opacity: 0.25;
+  }
+}
+
+.animate-qr-scan {
+  animation: qrEnergyScan 2.2s ease-in-out infinite;
+}
+
+/* Solaris GAMETA Core · Gold-Orange Laser Scan & HUD Utilities */
+@keyframes giaLaserSweep {
+  0% {
+    transform: translateY(0%);
+    opacity: 0.25;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0.25;
+  }
+}
+
+.gia-hud-grid {
+  background-image:
+    linear-gradient(to right, rgba(245, 158, 11, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 158, 11, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.gia-laser-beam {
+  animation: giaLaserSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gia-laser-beam,
+  .animate-scanline,
+  .animate-qr-scan,
+  .animate-qr-3d {
+    animation: none !important;
+  }
+}
+

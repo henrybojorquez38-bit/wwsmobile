@@ -1,4 +1,4 @@
-export type AppView = 'home' | 'seta' | 'whatsapp' | 'chromium' | 'intent' | 'settings' | 'sistemobile' | 'wwsmobile-sx' | 'inbox';
+export type AppView = 'home' | 'seta' | 'whatsapp' | 'chatld' | 'chromium' | 'intent' | 'settings' | 'sistemobile' | 'wwsmobile-sx' | 'inbox' | 'instavip' | 'gia-muse';
 
 export type SetaTool =
   | 'general'
@@ -43,6 +43,10 @@ export interface ChatContact {
   id: string;
   name: string;
   avatar: string;
+  whatsappAvatar?: string;
+  wesxappAvatar?: string;
+  hasWesxappAccount?: boolean;
+  keepWhatsappPhoto?: boolean;
   isAi?: boolean;
   status: 'online' | 'offline' | 'typing';
   lastSeen?: string;
@@ -59,7 +63,18 @@ export interface ChatMessage {
   status: 'sent' | 'delivered' | 'read';
   isAudio?: boolean;
   audioDuration?: string;
+  audioUrl?: string;
   imageUrl?: string;
+  videoUrl?: string;
+  gifUrl?: string;
+  stickerUrl?: string;
+  fileAttachment?: {
+    name: string;
+    size: number;
+    mimeType: string;
+    dataUrl: string;
+  };
+  expiresAt?: number;
   codeSnippet?: string;
   reactions?: string[];
 }

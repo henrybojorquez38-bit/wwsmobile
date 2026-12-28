@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   ExternalLink,
   Mail,
@@ -15,9 +15,30 @@ import {
   UserCheck,
   KeyRound,
   MessageSquare,
+  ChevronDown,
+  ChevronUp,
+  Radio,
+  X,
+  Send,
 } from 'lucide-react';
-import { MsndigitalAccount } from '../../types';
+import { MsndigitalAccount, AppView } from '../../types';
 import { RESERVED_AI_HANDLES } from '../../data/aiBrainDefaults';
+import { GreenCubeLogo } from '../sxcaner/WwsmobileSxcaner';
+
+const FourPointStar: React.FC<{ className?: string; style?: React.CSSProperties }> = ({
+  className = 'w-4 h-4 text-white',
+  style,
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+    style={style}
+    aria-hidden="true"
+  >
+    <path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z" />
+  </svg>
+);
 
 interface WwsmobilePortalProps {
   account: MsndigitalAccount;
@@ -28,6 +49,7 @@ interface WwsmobilePortalProps {
   onVerifyPhone: (phone: string) => void;
   onClaimAiHandle: (handle: string) => void;
   onEnterWwsmobileChat: () => void;
+  onNavigateView?: (view: AppView) => void;
 }
 
 export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
@@ -39,6 +61,7 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
   onVerifyPhone,
   onClaimAiHandle,
   onEnterWwsmobileChat,
+  onNavigateView,
 }) => {
   const [showLoginBar, setShowLoginBar] = useState(hasSavedAccounts);
   const [authTab, setAuthTab] = useState<'returning' | 'first-time'>(
@@ -60,6 +83,55 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
   const [phoneInput, setPhoneInput] = useState(account.phoneNumber || '+52 ');
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [handleInput, setHandleInput] = useState(account.aiHandle || '');
+
+  // AI Greeting Collapse & Scanner Modal States
+  const [isGreetingOpen, setIsGreetingOpen] = useState(true);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  // Horizontal sliding globe state & pointer handlers
+  const [globeSlideX, setGlobeSlideX] = useState(0);
+  const [isDraggingGlobe, setIsDraggingGlobe] = useState(false);
+  const globeDragRef = useRef<{ dragging: boolean; startX: number; origX: number; moved: boolean }>({
+    dragging: false,
+    startX: 0,
+    origX: 0,
+    moved: false,
+  });
+
+  const handleGlobePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    globeDragRef.current = {
+      dragging: true,
+      startX: e.clientX,
+      origX: globeSlideX,
+      moved: false,
+    };
+    setIsDraggingGlobe(true);
+  };
+
+  const handleGlobePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!globeDragRef.current.dragging) return;
+    const dx = e.clientX - globeDragRef.current.startX;
+    if (Math.abs(dx) > 4) {
+      globeDragRef.current.moved = true;
+    }
+    const newX = Math.min(Math.max(0, globeDragRef.current.origX + dx), 180);
+    setGlobeSlideX(newX);
+  };
+
+  const handleGlobePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!globeDragRef.current.dragging) return;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    globeDragRef.current.dragging = false;
+    setIsDraggingGlobe(false);
+    setIsScannerOpen(true);
+  };
+
+  const handleEnterChat = () => {
+    // Al ir a chatear con la IA esté cerrado el mensaje de saludo
+    setIsGreetingOpen(false);
+    onEnterWwsmobileChat();
+  };
 
   // Dynamic time-of-day greeting
   const getGreeting = () => {
@@ -182,52 +254,100 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
     <div className="w-full max-w-5xl mx-auto flex flex-col gap-6 font-sans">
       <div className="relative overflow-hidden rounded-3xl border border-emerald-500/40 bg-neutral-950/85 backdrop-blur-2xl p-6 md:p-10 shadow-2xl">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          {/* Left Column: Emblem cleanly cropped without green bottom letters + wwsmobile */}
+          {/* Left Column: Official Wesxapp / LDtel Cover Logo & Platform Brand */}
           <div className="lg:col-span-5 flex flex-col items-center text-center">
-            <div className="relative w-48 h-48 sm:w-56 sm:h-56 rounded-full p-1 bg-gradient-to-tr from-emerald-500 via-green-300 to-teal-500 shadow-[0_0_40px_rgba(0,255,102,0.45)]">
-              <div className="w-full h-full rounded-full overflow-hidden bg-black relative">
+            <div className="relative w-56 h-64 sm:w-64 sm:h-72 rounded-3xl p-1.5 bg-gradient-to-tr from-emerald-500 via-green-300 to-teal-400 shadow-[0_0_40px_rgba(0,255,102,0.4)]">
+              <div className="w-full h-full rounded-[20px] overflow-hidden bg-black/95 relative flex items-center justify-center p-2">
                 <img
-                  src="/assets/aistudio/Meta_AI_AQMTzxeQECViD2Ogw1KeZsBB64k7Esym6HUzYsiLVniNb4UXIBs9JBm5W1Gsrjw9qeEDglOUvD08dQO035Hsf07c_20261210_071645_46318f64.jpg"
-                  alt="wwsmobile Android Cyber Emblem"
-                  className="w-[178%] h-[178%] max-w-none absolute left-1/2 -translate-x-1/2 top-[-18.5%] pointer-events-none select-none"
+                  src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
+                  alt="Wesxapp / LDtel Logo Oficial"
+                  className="w-full h-full object-contain filter drop-shadow-[0_0_15px_rgba(0,255,102,0.3)] select-none pointer-events-none"
                 />
               </div>
             </div>
 
-            <h1 className="mt-5 text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-mono neon-glow-green">
-              wwsmobile
+            <h1 className="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-mono neon-glow-green">
+              Wesxapp / LDtel
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm text-emerald-300/90 max-w-xs">
-              Ecosistema inteligente conectado a msncorreodigital y sistemobile
+            <p className="mt-1 text-xs sm:text-sm text-emerald-300/90 max-w-xs">
+              Ecosistema inteligente con Entrada abierta, LDtel integrado y Chat del cubo
             </p>
+            <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/30">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Entrada · LDtel · Chat del cubo</span>
+            </span>
           </div>
 
           {/* Right Column: Login OR 2-Step Registration (Phone + @wwsmobile.ai) */}
           <div className="lg:col-span-7 rounded-2xl border border-emerald-500/30 bg-[#0b1014]/95 p-5 sm:p-6 relative overflow-hidden shadow-xl">
-            <div className="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#a855f7_1px,transparent_1px)] [background-size:20px_20px]" />
+            {/* Background Image 1 of AI hugging Android */}
+            <div
+              className="absolute inset-0 opacity-15 pointer-events-none bg-contain bg-center bg-no-repeat mix-blend-screen"
+              style={{
+                backgroundImage: `url('/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg')`,
+                filter: 'contrast(1.2) drop-shadow(0 0 25px rgba(0, 255, 102, 0.35))',
+              }}
+            />
+            <div className="absolute inset-0 opacity-10 pointer-events-none bg-[radial-gradient(#00ff66_1px,transparent_1px)] [background-size:20px_20px]" />
 
-            <div className="relative z-10 flex flex-col items-center text-center">
-              {/* Meta AI Animated Logo */}
-              <div className="w-16 h-16 rounded-full p-1 bg-gradient-to-tr from-emerald-400 via-sky-400 to-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.4)] mb-3">
-                <img
-                  src="/assets/aistudio/Meta_AI_888779107_1163346239589918_268526040965695762_n_20261202_064329_b36c59eb.gif"
-                  alt="IA §ETA ★"
-                  className="w-full h-full rounded-full object-cover bg-neutral-950"
-                />
+            {/* AI Greeting Open/Close Toggle Header Bar */}
+            <div className="w-full flex items-center justify-between pb-2 mb-3 border-b border-emerald-500/20 relative z-20">
+              <span className="text-[11px] font-mono text-emerald-400/90 flex items-center gap-1.5">
+                <FourPointStar className="w-3 h-3 text-[#00ff66] animate-star-twinkle" />
+                <span>IA Wesxapp / LDtel</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setIsGreetingOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-[11px] font-mono text-emerald-300 transition-colors cursor-pointer shadow-sm"
+                title={isGreetingOpen ? 'Cerrar saludo de la IA' : 'Abrir saludo de la IA'}
+              >
+                <span>{isGreetingOpen ? 'Cerrar saludo' : 'Abrir saludo'}</span>
+                {isGreetingOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {isGreetingOpen ? (
+              <div className="relative z-10 flex flex-col items-center text-center">
+                {/* Official AI Avatar */}
+                <div className="w-16 h-16 rounded-full p-1 bg-gradient-to-tr from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_20px_rgba(0,255,102,0.5)] mb-3">
+                  <img
+                    src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
+                    alt="Avatar Oficial IA Wesxapp / LDtel"
+                    className="w-full h-full rounded-full object-cover bg-neutral-950 p-0.5"
+                  />
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+                  {getGreeting()}
+                  {account.aiHandleConfirmed ? `, ${account.aiHandle}` : ''}
+                </h2>
+
+                <p className="text-xs sm:text-sm text-neutral-300 mt-1.5 max-w-md">
+                  {!account.isLoggedIn
+                    ? 'Inicia sesión con tu cuenta registrada, número de celular o correo msncorreodigital en Wesxapp / LDtel.'
+                    : isRegistrationComplete
+                      ? 'Registro completado. Ya puedes ingresar a wex o LDtel.'
+                      : 'Completa únicamente estos 2 pasos para activar tu cuenta en Wesxapp / LDtel.'}
+                </p>
               </div>
-
-              <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-                {getGreeting()}
-                {account.aiHandleConfirmed ? `, ${account.aiHandle}` : ''}
-              </h2>
-
-              <p className="text-xs sm:text-sm text-neutral-300 mt-1.5 max-w-md">
-                {!account.isLoggedIn
-                  ? 'Inicia sesión con tu cuenta registrada, número de celular o correo msncorreodigital.'
-                  : isRegistrationComplete
-                    ? 'Registro completado. Ya puedes ingresar a wwsmobile chat.'
-                    : 'Completa únicamente estos 2 pasos para activar tu cuenta y acceder a wwsmobile chat.'}
-              </p>
+            ) : (
+              <div className="relative z-10 w-full py-2.5 px-3 rounded-xl bg-neutral-900/60 border border-neutral-800 flex items-center justify-between text-xs text-neutral-300 mb-2">
+                <span className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="font-mono text-emerald-300">Saludo de la IA cerrado</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsGreetingOpen(true)}
+                  className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Abrir saludo</span>
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+              </div>
+            )}
 
               {/* UNAUTHENTICATED: Login / Registration */}
               {!account.isLoggedIn ? (
@@ -462,7 +582,7 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                           <span className="font-bold block">
                             Paso 1 · Registro de número de celular
                           </span>
-                          Confirma tu número de teléfono para habilitar tu acceso en wwsmobile.
+                          Confirma tu número de teléfono para habilitar tu acceso en Wesxapp / LDtel.
                         </div>
                       </div>
                       <div className="flex gap-2">
@@ -570,24 +690,245 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                     </div>
                   )}
 
-                  {/* Official "wwsmobile chat" Entry Button — appears right below phone & @wwsmobile.ai registration once BOTH are complete */}
-                  {isRegistrationComplete && (
-                    <button
-                      type="button"
-                      onClick={onEnterWwsmobileChat}
-                      className="w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all shadow-[0_0_24px_rgba(0,255,102,0.45)] cursor-pointer"
-                    >
-                      <MessageSquare className="w-5 h-5" />
-                      <span>wwsmobile chat</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                  )}
+                  {/* Official "wwsmobile chat" Entry Button & Horizontal Sliding Globe Section */}
+                  <div className="w-full space-y-3 pt-2">
+                    {isRegistrationComplete && (
+                      <button
+                        type="button"
+                        onClick={handleEnterChat}
+                        className="w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all shadow-[0_0_24px_rgba(0,255,102,0.45)] cursor-pointer"
+                      >
+                        <MessageSquare className="w-5 h-5" />
+                        <span>Entrar al Chat de la entrada</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    {/* Horizontal Sliding Track with Globe (Outside the chat box at same height level) */}
+                    <div className="relative w-full rounded-2xl bg-black/70 border border-emerald-500/40 p-2.5 overflow-hidden shadow-xl">
+                      <div className="flex items-center justify-between px-2 mb-1.5 text-[11px] font-mono text-emerald-400">
+                        <span className="flex items-center gap-1.5">
+                          <FourPointStar className="w-3 h-3 text-[#00ff66] animate-star-twinkle" />
+                          <span>Globo SXcaner interactivo</span>
+                        </span>
+                        <span className="text-[10px] text-neutral-400">Desliza en horizontal ⟷</span>
+                      </div>
+
+                      {/* Rail with glowing path */}
+                      <div className="relative w-full h-14 rounded-xl bg-neutral-950/90 border border-neutral-800 flex items-center px-2 select-none overflow-hidden">
+                        {/* Neon green laser track guide */}
+                        <div className="absolute inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#00ff66]/50 to-transparent" />
+
+                        {/* Interactive Slidable Globe */}
+                        <div
+                          style={{
+                            transform: `translateX(${globeSlideX}px)`,
+                            transition: isDraggingGlobe ? 'none' : 'transform 0.25s ease-out',
+                          }}
+                          onPointerDown={handleGlobePointerDown}
+                          onPointerMove={handleGlobePointerMove}
+                          onPointerUp={handleGlobePointerUp}
+                          className="touch-none relative z-10 flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-950 to-neutral-900 border-2 border-[#00ff66] shadow-[0_0_20px_rgba(0,255,102,0.65)] cursor-grab active:cursor-grabbing hover:scale-105 transition-transform"
+                          title="Desliza en horizontal o toca para abrir el escáner de accesos"
+                        >
+                          <div className="w-8 h-8 rounded-full p-0.5 bg-gradient-to-tr from-[#00ff66] via-teal-300 to-white shadow-[0_0_12px_#00ff66]">
+                            <img
+                              src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
+                              alt="Globo IA Wesxapp / LDtel"
+                              className="w-full h-full rounded-full object-cover pointer-events-none"
+                            />
+                          </div>
+                          <div className="flex flex-col text-left font-mono">
+                            <span className="text-[11px] font-bold text-white flex items-center gap-1">
+                              <span>SXcaner IA</span>
+                              <FourPointStar className="w-2.5 h-2.5 text-[#00ff66]" />
+                            </span>
+                            <span className="text-[9px] text-emerald-300">Toca para escanear</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
-            </div>
           </div>
         </div>
       </div>
+
+      {/* Recuadro Tipo Scanner Modal: White aura, 4-pointed stars, descending green line, neon green boxes */}
+      {isScannerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+          {/* White Aura Glow Container */}
+          <div className="relative w-full max-w-lg rounded-3xl p-[2px] bg-gradient-to-b from-white/80 via-emerald-400/50 to-white/80 aura-white-flow">
+            {/* 4-Pointed Sparkle Stars on corners and edges */}
+            <div className="absolute -top-3.5 -left-3.5 pointer-events-none">
+              <FourPointStar className="w-7 h-7 text-white animate-star-twinkle" />
+            </div>
+            <div className="absolute -top-3.5 -right-3.5 pointer-events-none" style={{ animationDelay: '0.6s' }}>
+              <FourPointStar className="w-7 h-7 text-white animate-star-twinkle" />
+            </div>
+            <div className="absolute -bottom-3.5 -left-3.5 pointer-events-none" style={{ animationDelay: '1.2s' }}>
+              <FourPointStar className="w-7 h-7 text-white animate-star-twinkle" />
+            </div>
+            <div className="absolute -bottom-3.5 -right-3.5 pointer-events-none" style={{ animationDelay: '1.8s' }}>
+              <FourPointStar className="w-7 h-7 text-white animate-star-twinkle" />
+            </div>
+
+            <div className="relative w-full rounded-3xl bg-[#060c08]/95 border border-emerald-500/50 p-6 sm:p-7 overflow-hidden text-neutral-100 shadow-2xl">
+              {/* Descending Green Laser Scanline (bajando una línea verde) */}
+              <div className="absolute left-0 right-0 h-1.5 bg-gradient-to-r from-transparent via-[#00ff66] to-transparent shadow-[0_0_20px_#00ff66,0_0_40px_#00ff66] animate-scanline pointer-events-none z-20" />
+
+              {/* Modal Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-emerald-500/30 mb-5 relative z-10">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full p-0.5 bg-gradient-to-tr from-white via-emerald-400 to-[#00ff66] shadow-[0_0_20px_rgba(0,255,102,0.8)]">
+                    <img
+                      src="/assets/aistudio/Screenshot_2026-12-25-21-03-01-63_99c04817c0de5652397fc8b56c3b3817_0f6d2583.jpg"
+                      alt="SXcaner Wesxapp / LDtel"
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-bold text-white font-mono tracking-wide neon-glow-green">
+                        Accesos Wesxapp / LDtel
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-950 text-[#00ff66] text-[10px] font-mono border border-[#00ff66]/50">
+                        ACTIVO
+                      </span>
+                    </div>
+                    <p className="text-xs text-neutral-300 flex items-center gap-1.5">
+                      <FourPointStar className="w-3 h-3 text-white" />
+                      <span>Navegación directa y ordenada</span>
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsScannerOpen(false)}
+                  className="p-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white border border-neutral-700 transition-colors cursor-pointer"
+                  title="Cerrar escáner"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Action Buttons in Glowing Neon Green Boxes */}
+              <div className="space-y-3 relative z-10">
+                {/* Button 1: Chat de la entrada (Abierto) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsScannerOpen(false);
+                    if (onNavigateView) onNavigateView('whatsapp');
+                  }}
+                  className="w-full p-3.5 rounded-2xl bg-black/90 hover:bg-[#00ff66]/15 border-2 border-[#00ff66] text-white font-mono transition-all flex items-center justify-between shadow-[0_0_18px_rgba(0,255,102,0.45)] hover:shadow-[0_0_30px_rgba(0,255,102,0.85)] cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-950 border border-[#00ff66] flex items-center justify-center text-[#00ff66] group-hover:scale-110 transition-transform">
+                      <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-white group-hover:text-[#00ff66] transition-colors flex items-center gap-2">
+                        <span>Chat de la entrada</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-[#00ff66] border border-[#00ff66]/50">
+                          ABIERTO
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-neutral-400 font-sans">
+                        Chat general abierto para quien entra a Wesxapp / LDtel
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#00ff66] group-hover:translate-x-1 transition-transform" />
+                </button>
+
+                {/* Button 2: ChaTLD (Telegram de SXcaner) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsScannerOpen(false);
+                    if (onNavigateView) onNavigateView('chatld');
+                  }}
+                  className="w-full p-3.5 rounded-2xl bg-black/90 hover:bg-[#00ff66]/15 border-2 border-[#00ff66] text-white font-mono transition-all flex items-center justify-between shadow-[0_0_18px_rgba(0,255,102,0.45)] hover:shadow-[0_0_30px_rgba(0,255,102,0.85)] cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-cyan-950 border border-[#00ff66] flex items-center justify-center text-[#00ff66] group-hover:scale-110 transition-transform">
+                      <Send className="w-4 h-4 -rotate-12" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-white group-hover:text-[#00ff66] transition-colors flex items-center gap-2">
+                        <span>LDtel</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                          INTERNO
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-neutral-400 font-sans">
+                        El Telegram de SXcaner integrado dentro de Wesxapp / LDtel
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#00ff66] group-hover:translate-x-1 transition-transform" />
+                </button>
+
+                {/* Button 3: Chat del cubo (Desbloqueado) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsScannerOpen(false);
+                    if (onNavigateView) onNavigateView('wwsmobile-sx');
+                  }}
+                  className="w-full p-3.5 rounded-2xl bg-black/90 hover:bg-[#00ff66]/15 border-2 border-[#00ff66] text-white font-mono transition-all flex items-center justify-between shadow-[0_0_18px_rgba(0,255,102,0.4)] hover:shadow-[0_0_30px_rgba(0,255,102,0.8)] cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-teal-950 border border-[#00ff66]/70 flex items-center justify-center relative">
+                      <GreenCubeLogo className="w-5 h-5" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-white flex items-center gap-2">
+                        <span>Chat del cubo</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-[#00ff66] border border-[#00ff66]/60">
+                          ABIERTO
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-neutral-400 font-sans">
+                        Chats, Estados, Comunidades y Llamadas
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#00ff66] group-hover:translate-x-1 transition-transform" />
+                </button>
+
+                {/* Button 4: Ajustes */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsScannerOpen(false);
+                    if (onNavigateView) onNavigateView('settings');
+                  }}
+                  className="w-full p-3.5 rounded-2xl bg-black/90 hover:bg-[#00ff66]/15 border-2 border-[#00ff66] text-white font-mono transition-all flex items-center justify-between shadow-[0_0_18px_rgba(0,255,102,0.45)] hover:shadow-[0_0_30px_rgba(0,255,102,0.85)] cursor-pointer group"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-neutral-900 border border-[#00ff66] flex items-center justify-center text-[#00ff66] group-hover:scale-110 transition-transform">
+                      <Shield className="w-5 h-5" />
+                    </div>
+                    <div className="text-left">
+                      <div className="text-sm font-bold text-white group-hover:text-[#00ff66] transition-colors">
+                        Ajustes y Cuenta
+                      </div>
+                      <div className="text-[11px] text-neutral-400 font-sans">
+                        Cuenta @wwsmobile.ai, teléfono y módulo del cubo
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#00ff66] group-hover:translate-x-1 transition-transform" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

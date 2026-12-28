@@ -408,6 +408,407 @@ Entrega un resumen claro, directo y actualizado en español, seguido de puntos c
   }
 });
 
+// LDtel GIA Story Studio: real server-side image vision description endpoint
+app.post('/api/ldtel/gia-vision', async (req, res) => {
+  try {
+    if (!ai) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY no está configurada en el servidor inteligente.',
+      });
+    }
+
+    const { imageDataUrl, prompt } = req.body || {};
+    if (typeof imageDataUrl !== 'string') {
+      return res.status(400).json({ error: 'Se requiere una imagen válida en formato data URL.' });
+    }
+
+    const match = imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      return res.status(400).json({ error: 'Formato de imagen no compatible. Usa JPEG, PNG, WEBP o GIF.' });
+    }
+
+    const mimeType = match[1];
+    const base64Data = match[2];
+    const userPrompt =
+      typeof prompt === 'string' && prompt.trim()
+        ? prompt.trim().slice(0, 600)
+        : 'Describe brevemente y en español lo que ves en esta imagen, en un tono creativo para una historia de LDtel.';
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: userPrompt },
+            { inlineData: { mimeType, data: base64Data } },
+          ],
+        },
+      ],
+    });
+
+    return res.json({
+      description: response.text || 'No se pudo generar una descripción para la imagen.',
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    console.error('Error handling /api/ldtel/gia-vision:', error);
+    res.status(500).json({
+      error: 'No se pudo analizar la imagen con GIA.',
+      details: error?.message || 'Error interno',
+    });
+  }
+});
+
+// GIA · Scaner Muse AI - Solaris GAMETA Core: real server-side multimodal analysis endpoint
+app.post('/api/gia/muse-analyze', async (req, res) => {
+  try {
+    if (!ai) {
+      return res.status(503).json({
+        error: 'La IA del servidor no está disponible: falta configurar GEMINI_API_KEY.',
+      });
+    }
+
+    const {
+      prompt,
+      mode = 'scan',
+      toolMode,
+      soulMd,
+      memoryContext,
+      conversationHistory,
+      fileDataUrl,
+      fileName,
+      textContent,
+      audioDataUrl,
+      detectedCodes,
+    } = req.body || {};
+
+    const cleanPrompt = typeof prompt === 'string' ? prompt.trim().slice(0, 4000) : '';
+    const cleanTextContent =
+      typeof textContent === 'string' ? textContent.trim().slice(0, 30000) : '';
+    const cleanSoulMd = typeof soulMd === 'string' ? soulMd.trim().slice(0, 3000) : '';
+    const cleanMemoryContext =
+      typeof memoryContext === 'string' ? memoryContext.trim().slice(0, 2000) : '';
+    const cleanHistory = Array.isArray(conversationHistory)
+      ? conversationHistory
+          .slice(-8)
+          .filter(
+            (m: any) =>
+              m &&
+              (m.role === 'user' || m.role === 'assistant') &&
+              typeof m.text === 'string' &&
+              m.text.trim().length > 0
+          )
+          .map(
+            (m: any) =>
+              `${m.role === 'user' ? 'Usuario' : 'GIA'}: ${String(m.text).trim().slice(0, 900)}`
+          )
+          .join('\n')
+      : '';
+    const codesList = Array.isArray(detectedCodes)
+      ? detectedCodes
+          .slice(0, 20)
+          .filter((c: any) => c && typeof c.rawValue === 'string')
+          .map((c: any) => `- [${String(c.format || 'código')}] ${c.rawValue}`)
+          .join('\n')
+      : '';
+
+    const inputParts: Array<
+      | { type: 'image'; mime_type: string; data: string }
+      | { type: 'document'; mime_type: string; data: string }
+      | { type: 'audio'; mime_type: string; data: string }
+      | { type: 'text'; text: string }
+    > = [];
+
+    if (typeof fileDataUrl === 'string' && fileDataUrl.length > 0) {
+      const imgMatch = fileDataUrl.match(
+        /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/
+      );
+      const pdfMatch = fileDataUrl.match(
+        /^data:(application\/pdf);base64,([A-Za-z0-9+/=]+)$/
+      );
+
+      if (imgMatch) {
+        inputParts.push({
+          type: 'image',
+          mime_type: imgMatch[1],
+          data: imgMatch[2],
+        });
+      } else if (pdfMatch) {
+        inputParts.push({
+          type: 'document',
+          mime_type: pdfMatch[1],
+          data: pdfMatch[2],
+        });
+      } else {
+        return res.status(400).json({
+          error:
+            'Formato de archivo no compatible. Sube una imagen (JPEG, PNG, WEBP, GIF), un PDF o un archivo de texto.',
+        });
+      }
+    }
+
+    if (typeof audioDataUrl === 'string' && audioDataUrl.length > 0) {
+      const audioMatch = audioDataUrl.match(
+        /^data:(audio\/(?:webm|ogg|mp4|mpeg|wav|aac)(?:;codecs=[^;]+)?);base64,([A-Za-z0-9+/=]+)$/i
+      );
+      if (!audioMatch) {
+        return res.status(400).json({
+          error: 'Formato de audio no compatible para análisis.',
+        });
+      }
+      const normalizedMime = audioMatch[1].split(';')[0].toLowerCase();
+      inputParts.push({
+        type: 'audio',
+        mime_type: normalizedMime,
+        data: audioMatch[2],
+      });
+    }
+
+    const modeInstructions: Record<string, string> = {
+      chat: 'Responde como núcleo conversacional GAMETA/GIA en español, claro, útil y honesto.',
+      scan: 'Realiza un escaneo visual detallado: describe qué aparece, objetos clave, texto visible y detalles útiles.',
+      ocr: 'Extrae con precisión todo el texto visible (OCR) respetando el orden y estructura original; añade una breve síntesis al final si ayuda.',
+      code: 'Analiza el código, terminal, error o diagrama técnico: identifica lenguaje, posibles fallos, riesgos y mejoras concretas.',
+      codes: 'Verifica e interpreta los códigos QR/barras detectados o visibles en la imagen (URLs, identificadores, formato y precauciones si hay enlaces).',
+      document: 'Resume la estructura, puntos clave, fechas, cifras y acciones principales del documento o archivo.',
+    };
+
+    const toolInstructions: Record<string, string> = {
+      html: 'Herramienta HTML: genera o edita HTML5 limpio, semántico y accesible (sin scripts inseguros ni claves). Devuelve el código dentro de un bloque ```html ... ``` listo para copiar o descargar.',
+      json: 'Herramienta JSON: genera, valida o transforma JSON estricto y bien formateado. Devuelve únicamente JSON válido dentro de un bloque ```json ... ``` (y si el JSON original tenía errores, explícalo brevemente antes o después).',
+      'svg-sticker':
+        'Herramienta Sticker SVG: diseña un SVG vectorial autocontenido (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">...</svg>) limpio, sin <script> ni handlers inline, dentro de un bloque ```svg ... ```.',
+      script:
+        'Herramienta Script: redacta o corrige un script claro, comentado y seguro (solo código para revisión/descarga, sin llamadas destructivas) dentro de un bloque de código con su lenguaje.',
+      'camera-describe':
+        'Herramienta Describir imagen de cámara: describe con precisión objetiva los elementos visibles, texto legible, colores, entorno y detalles relevantes de la fotografía capturada o cargada.',
+    };
+
+    const selectedModeInstruction =
+      (toolMode && toolInstructions[String(toolMode)]) ||
+      modeInstructions[String(mode)] ||
+      modeInstructions.scan;
+
+    const textSections: string[] = [
+      `Modo activo: ${String(toolMode || mode)}. ${selectedModeInstruction}`,
+    ];
+    if (cleanMemoryContext) {
+      textSections.push(`Memoria local fijada por el usuario:\n${cleanMemoryContext}`);
+    }
+    if (cleanHistory) {
+      textSections.push(`Contexto reciente de la conversación:\n${cleanHistory}`);
+    }
+    if (fileName) {
+      textSections.push(`Nombre del archivo adjunto: ${String(fileName).slice(0, 180)}`);
+    }
+    if (codesList) {
+      textSections.push(`Códigos QR/barras detectados localmente con BarcodeDetector:\n${codesList}`);
+    }
+    if (cleanTextContent) {
+      textSections.push(`Contenido de texto/código adjunto:\n\`\`\`\n${cleanTextContent}\n\`\`\``);
+    }
+    if (cleanPrompt) {
+      textSections.push(`Solicitud del usuario: ${cleanPrompt}`);
+    } else if (inputParts.some((p) => p.type === 'audio')) {
+      textSections.push(
+        'Transcribe lo dictado en el audio en español y responde directamente a la consulta o instrucción.'
+      );
+    } else {
+      textSections.push('Analiza el contenido adjunto y entrega un resultado claro y accionable.');
+    }
+
+    if (inputParts.length === 0 && !cleanPrompt && !cleanTextContent && !codesList) {
+      return res.status(400).json({
+        error: 'Adjunta una imagen/archivo, captura una foto o escribe/dicta una consulta para analizar.',
+      });
+    }
+
+    inputParts.push({
+      type: 'text',
+      text: textSections.join('\n\n'),
+    });
+
+    const systemInstruction = `Eres «Scaner Muse AI - Solaris GAMETA Core» (módulo GIA integrado en Wesxapp / LDtel).
+Responde siempre en español (salvo que el usuario pida otro idioma), de forma clara, precisa, estructurada y honesta.
+Reglas estrictas:
+- Analiza únicamente lo que realmente está en la imagen, documento, audio, códigos detectados o texto enviado.
+- Nunca inventes datos, URLs, códigos QR, lecturas ni cifras que no estén presentes.
+- Si algo es ilegible o falta información, dilo explícitamente.${
+      cleanSoulMd
+        ? `\n\nDirectrices e identidad personalizadas por el usuario (soul.md):\n${cleanSoulMd}`
+        : ''
+    }`;
+
+    const SERVER_TIMEOUT_MS = 25000;
+    const serverAbort = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      serverAbort.abort();
+    }, SERVER_TIMEOUT_MS);
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        serverAbort.abort();
+      }
+    };
+    res.on('close', onClientClose);
+
+    const modelName = 'gemini-3.5-flash-lite';
+    let interaction: Awaited<ReturnType<typeof ai.interactions.create>>;
+    try {
+      const timeoutPromise = new Promise<never>((_resolve, reject) => {
+        serverAbort.signal.addEventListener(
+          'abort',
+          () => {
+            reject(
+              new Error(
+                timedOut
+                  ? 'La IA del servidor superó el tiempo límite de 25 segundos.'
+                  : 'La solicitud fue cancelada por el cliente.'
+              )
+            );
+          },
+          { once: true }
+        );
+      });
+
+      interaction = await Promise.race([
+        ai.interactions.create(
+          {
+            model: modelName,
+            input: inputParts,
+            system_instruction: systemInstruction,
+            store: false,
+          },
+          {
+            signal: serverAbort.signal,
+            timeout: SERVER_TIMEOUT_MS,
+          }
+        ),
+        timeoutPromise,
+      ]);
+    } finally {
+      clearTimeout(timeoutId);
+      res.off('close', onClientClose);
+    }
+
+    const analysisText = interaction.output_text?.trim();
+    if (!analysisText) {
+      return res.status(502).json({
+        error: 'La IA no devolvió texto de análisis para esta entrada.',
+      });
+    }
+
+    return res.json({
+      analysis: analysisText,
+      model: modelName,
+      interactionId: interaction.id,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error: any) {
+    console.error('Error handling /api/gia/muse-analyze:', error);
+    const isTimeout =
+      error?.name === 'AbortError' ||
+      error?.name === 'TimeoutError' ||
+      String(error?.message || '').toLowerCase().includes('tiempo límite') ||
+      String(error?.message || '').toLowerCase().includes('timed out');
+    if (res.headersSent) return;
+    const status = isTimeout ? 504 : Number(error?.status) || 500;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      error: isTimeout
+        ? 'La IA del servidor tardó demasiado en responder (límite de 25 s). Inténtalo de nuevo.'
+        : 'No se pudo completar el análisis con GIA · Scaner Muse AI.',
+      details: error?.message || 'Error interno del servidor',
+    });
+  }
+});
+
+// GAMETA GIA: private message drafting & style suggestion for Wesxapp chat
+app.post('/api/gia/rewrite', async (req, res) => {
+  try {
+    if (!ai) {
+      return res.status(503).json({
+        error: 'La IA del servidor no está disponible: falta configurar GEMINI_API_KEY.',
+      });
+    }
+
+    const { draft, style = 'Natural', contactName } = req.body || {};
+    const cleanDraft = typeof draft === 'string' ? draft.trim().slice(0, 1500) : '';
+    const cleanStyle = typeof style === 'string' ? style.trim().slice(0, 40) : 'Natural';
+    const cleanContact = typeof contactName === 'string' ? contactName.trim().slice(0, 80) : '';
+
+    if (!cleanDraft) {
+      return res.status(400).json({
+        error: 'Escribe una idea o borrador de mensaje para que GAMETA GIA te sugiera una mejor redacción.',
+      });
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+    const onClientClose = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    res.on('close', onClientClose);
+
+    try {
+      const prompt = `Reescribe y mejora este borrador de mensaje de chat${
+        cleanContact ? ` para "${cleanContact}"` : ''
+      } con estilo "${cleanStyle}".
+Devuelve únicamente el mensaje sugerido listo para copiar o enviar, sin comillas externas ni explicaciones largas.
+
+Borrador del usuario:
+${cleanDraft}`;
+
+      const interaction = await Promise.race([
+        ai.interactions.create(
+          {
+            model: 'gemini-3.5-flash-lite',
+            input: prompt,
+            system_instruction:
+              'Eres GAMETA GIA, asistente privado de redacción. Responde en español con un solo mensaje claro, natural y fiel a la intención del usuario.',
+            store: false,
+          },
+          { signal: controller.signal, timeout: 20000 }
+        ),
+        new Promise<never>((_resolve, reject) => {
+          controller.signal.addEventListener(
+            'abort',
+            () => reject(new Error('Tiempo límite agotado al generar sugerencia.')),
+            { once: true }
+          );
+        }),
+      ]);
+
+      const suggestion = interaction.output_text?.trim();
+      if (!suggestion) {
+        return res.status(502).json({ error: 'GAMETA GIA no devolvió ninguna sugerencia.' });
+      }
+
+      return res.json({
+        suggestion,
+        style: cleanStyle,
+        model: 'gemini-3.5-flash-lite',
+      });
+    } finally {
+      clearTimeout(timeoutId);
+      res.off('close', onClientClose);
+    }
+  } catch (error: any) {
+    if (res.headersSent) return;
+    const isTimeout =
+      error?.name === 'AbortError' ||
+      String(error?.message || '').toLowerCase().includes('tiempo límite');
+    return res.status(isTimeout ? 504 : 500).json({
+      error: isTimeout
+        ? 'GAMETA GIA tardó demasiado en responder. Inténtalo de nuevo.'
+        : 'No se pudo generar la sugerencia con GAMETA GIA.',
+    });
+  }
+});
+
 // Shared multi-user feed store for wwsmobile-sx (/sistemobile.ai.studio/sx)
 interface SharedSocialPost {
   id: string;
@@ -420,19 +821,7 @@ interface SharedSocialPost {
   isBot?: boolean;
 }
 
-const sharedSxPosts: SharedSocialPost[] = [
-  {
-    id: 'sx-init-1',
-    authorHandle: 'rbot@sistemobile.ai',
-    authorName: 'ChatTLDS-ai rBot',
-    badge: 'Nodo Oficial · /sistemobile.ai.studio/sx',
-    content:
-      'Canal wwsmobile-sx activo en línea. Los usuarios registrados con msncorreodigital y el navegador Sistemobile pueden conversar aquí en tiempo real.',
-    timestamp: 'En línea',
-    likes: 18,
-    isBot: true,
-  },
-];
+const sharedSxPosts: SharedSocialPost[] = [];
 
 app.get('/api/sistemobile/posts', (_req, res) => {
   res.json({ posts: sharedSxPosts });
