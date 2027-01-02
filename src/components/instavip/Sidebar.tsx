@@ -17,6 +17,7 @@ interface SidebarProps {
   activeTab: InstavipTab;
   unreadNotifications: number;
   messageCount: number;
+  embedded?: boolean;
   onSelectTab: (tab: InstavipTab) => void;
   onOpenCreate: () => void;
   onOpenNotifications: () => void;
@@ -28,6 +29,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   unreadNotifications,
   messageCount,
+  embedded = false,
   onSelectTab,
   onOpenCreate,
   onOpenNotifications,
@@ -48,19 +50,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className="hidden md:flex flex-col w-60 shrink-0 h-screen sticky top-0 border-r border-white/15 bg-black/55 backdrop-blur-xl px-4 py-5 justify-between z-20">
+    <aside
+      className={`hidden md:flex flex-col w-60 shrink-0 ${
+        embedded ? 'h-full' : 'h-screen sticky top-0'
+      } border-r border-white/15 bg-black/55 backdrop-blur-xl px-4 py-5 justify-between z-20`}
+    >
       <div className="space-y-6">
         {/* Brand */}
         <div className="flex items-center gap-2.5 px-2">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-violet-600 flex items-center justify-center shadow-[0_0_16px_rgba(236,72,153,0.45)]">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-pink-500 to-violet-600 flex items-center justify-center shadow-[0_0_16px_rgba(236,72,153,0.45)]">
             <Instagram className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-black tracking-tight bg-gradient-to-r from-pink-300 via-fuchsia-300 to-amber-300 bg-clip-text text-transparent">
-              Instavip
+            <div className="text-sm font-black tracking-tight bg-gradient-to-r from-emerald-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
+              wexigram
             </div>
             <div className="text-[10px] font-mono text-emerald-300/80 truncate">
-              en Wesxapp / LDtel
+              wex · Feed · Reels
             </div>
           </div>
         </div>
@@ -130,7 +136,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      {/* Return to Wesxapp / LDtel */}
+      {/* Return to Chats inside Wexigram */}
       <div className="pt-4 border-t border-white/15 space-y-2">
         <button
           type="button"
@@ -138,7 +144,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="w-full px-3.5 py-2.5 rounded-2xl bg-neutral-900/80 hover:bg-neutral-800 border border-[#00ff66]/45 text-[#00ff66] text-xs font-mono font-bold flex items-center justify-center gap-2 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Volver a Wesxapp</span>
+          <span>{embedded ? 'Ir a Chats' : 'Volver a wexigram'}</span>
         </button>
       </div>
     </aside>

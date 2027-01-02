@@ -4,17 +4,23 @@ import { InstavipTab } from './types';
 
 interface MobileNavProps {
   activeTab: InstavipTab;
+  embedded?: boolean;
   onSelectTab: (tab: InstavipTab) => void;
   onOpenCreate: () => void;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeTab,
+  embedded = false,
   onSelectTab,
   onOpenCreate,
 }) => {
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-black/85 backdrop-blur-xl border-t border-white/15 px-2 py-2 flex items-center justify-around">
+    <nav
+      className={`md:hidden ${
+        embedded ? 'sticky bottom-0' : 'fixed bottom-0 inset-x-0'
+      } z-30 bg-black/85 backdrop-blur-xl border-t border-white/15 px-2 py-2 flex items-center justify-around shrink-0`}
+    >
       <button
         type="button"
         onClick={() => onSelectTab('feed')}

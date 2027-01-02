@@ -3,9 +3,10 @@ import { InstavipBgTheme } from './types';
 
 interface BackgroundLayerProps {
   theme: InstavipBgTheme;
+  embedded?: boolean;
 }
 
-export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({ theme }) => {
+export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({ theme, embedded = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -147,7 +148,7 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({ theme }) => {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full pointer-events-none z-0"
+      className={`${embedded ? 'absolute' : 'fixed'} inset-0 w-full h-full pointer-events-none z-0`}
     />
   );
 };

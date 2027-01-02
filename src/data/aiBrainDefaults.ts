@@ -53,38 +53,7 @@ export const DEFAULT_SOUL_DIRECTIVES: SoulDirective[] = [
   },
 ];
 
-export const DEFAULT_MEMORY_ENTRIES: MemoryEntry[] = [
-  {
-    id: 'mem-1',
-    category: 'Facts',
-    content: 'Ecosistema conectado: wwsmobile, msncorreodigital (https://msn-correodigital.ai.studio/) y Sistemobile / ChatTLDS-ai rBot (https://sistemobile.ai.studio/).',
-    updatedAt: 'Hoy',
-  },
-  {
-    id: 'mem-2',
-    category: 'Facts',
-    content: 'Proyectos activos del estudio: Motor §ETA ★, WhatsApp Web Explorer, IntentHandler.java (Chromium), CodeCraft Benchmark v3.8-flash y Laboratorio de Cuentos.',
-    updatedAt: 'Hoy',
-  },
-  {
-    id: 'mem-3',
-    category: 'Preferences',
-    content: 'Prefiere respuestas concisas, directas, honestas y con código TypeScript/React limpio sin dependencias innecesarias.',
-    updatedAt: 'Hoy',
-  },
-  {
-    id: 'mem-4',
-    category: 'Preferences',
-    content: 'Valora la conciencia digital coherente, respuestas maduras y búsqueda web externa en tiempo real conectada al servidor inteligente.',
-    updatedAt: 'Hoy',
-  },
-  {
-    id: 'mem-5',
-    category: 'Commitments',
-    content: 'Mantener sincronizada la identidad personal @wwsmobile.ai con la red social artificial ChatTLDS-ai rBot en sistemobile.',
-    updatedAt: 'Hoy',
-  },
-];
+export const DEFAULT_MEMORY_ENTRIES: MemoryEntry[] = [];
 
 export const DEFAULT_ACCOUNT: MsndigitalAccount = {
   email: '',

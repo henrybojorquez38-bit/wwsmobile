@@ -37,14 +37,14 @@ const OWNER_PHONE_CLEAN = '526647576913';
 const CHATLD_COMPONENT = {
   nombre: 'Entrada ChaTLD',
   tipo: 'entrada Telegram de SXcaner en Mobile Store',
-  datos: 'DEMO',
+  datos: 'ACTIVO',
 };
 
 const CHATLD_PYTHON_SCRIPT = `# Entrada ChaTLD - Mobile Store - componente extraído de Google AI Studio
 componente = {
     "nombre": "Entrada ChaTLD",
     "tipo": "entrada Telegram de SXcaner en Mobile Store",
-    "datos": "DEMO"
+    "datos": "ACTIVO"
 }
 
 if __name__ == "__main__":

@@ -57,6 +57,10 @@ import {
   WexThreeDotsModal,
 } from './WexChatTools';
 import {
+  ContactLongPressActionModal,
+  LongPressHoldButton,
+} from './ContactLongPressActionModal';
+import {
   WexCallRecord,
   WexMemorySettings,
   loadWexCallHistory,
@@ -220,6 +224,8 @@ interface WhatsAppClientProps {
   sharedMediaFromSeta?: string | null;
   externalFilter?: 'all' | 'groups';
   onOpenLDtelChannel?: (channelId?: string, searchQuery?: string) => void;
+  initialContactId?: string | null;
+  onConsumeInitialContactId?: () => void;
 }
 
 const LEGACY_DEMO_CONTACT_IDS = new Set([
@@ -282,6 +288,8 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
   sharedMediaFromSeta,
   externalFilter = 'all',
   onOpenLDtelChannel,
+  initialContactId = null,
+  onConsumeInitialContactId,
 }) => {
   // Only real user-added or imported contacts from localStorage (zero demo/seed contacts)
   const [contacts, setContacts] = useState<ChatContact[]>(loadRealContacts);
@@ -296,8 +304,15 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>(loadRealMessages);
 
   const [inputText, setInputText] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [ldtelSearchQuery, setLdtelSearchQuery] = useState('');
+  const [searchQuery] = useState('');
+
+  useEffect(() => {
+    if (!initialContactId) return;
+    setActiveContactId(initialContactId);
+    setWexListTab('chats');
+    setIsChatOpen(true);
+    onConsumeInitialContactId?.();
+  }, [initialContactId, onConsumeInitialContactId]);
 
   // Modals & Call / Memory state (Wesxapp aparte de LDtel)
   const [isDirectChatOpen, setIsDirectChatOpen] = useState(false);
@@ -316,6 +331,10 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
     targetContact: null,
   });
   const [profileCircleContactId, setProfileCircleContactId] = useState<string | null>(null);
+  const [longPressContactId, setLongPressContactId] = useState<string | null>(null);
+  const [hiddenSyncedContactIds, setHiddenSyncedContactIds] = useState<string[]>(() =>
+    loadStored<string[]>('wesxapp_hidden_synced_contacts', [])
+  );
   const [invitePromptState, setInvitePromptState] = useState<{
     contact: ChatContact;
     isVideo: boolean;
@@ -553,6 +572,7 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
   }, [activeContactId, messages]);
 
   const mergedContacts = useMemo<ChatContact[]>(() => {
+    const hiddenSet = new Set(hiddenSyncedContactIds);
     const existingIds = new Set(contacts.map((c) => c.id));
     const existingPhones = new Set(
       contacts.map((c) => (c.phone || '').replace(/[^0-9]/g, '')).filter(Boolean)
@@ -561,6 +581,7 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
     for (const gc of syncedGoogleContacts) {
       const gId = `gsync-${gc.resourceName.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
       const digits = (gc.phone || '').replace(/[^0-9]/g, '');
+      if (hiddenSet.has(gId)) continue;
       if (existingIds.has(gId)) continue;
       if (digits && existingPhones.has(digits)) continue;
       syncedMapped.push({
@@ -579,7 +600,55 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
       });
     }
     return [...contacts, ...syncedMapped];
-  }, [contacts, syncedGoogleContacts]);
+  }, [contacts, syncedGoogleContacts, hiddenSyncedContactIds]);
+
+  const handleDeleteContact = (target: ChatContact) => {
+    const targetId = target.id;
+    setContacts((prev) => prev.filter((c) => c.id !== targetId));
+    setMessages((prev) => {
+      if (!(targetId in prev)) return prev;
+      const next = { ...prev };
+      delete next[targetId];
+      return next;
+    });
+    setFavoriteContactIds((prev) => prev.filter((id) => id !== targetId));
+    setRestrictedContactIds((prev) => prev.filter((id) => id !== targetId));
+    setBlockedContactIds((prev) => prev.filter((id) => id !== targetId));
+    setMutedContactIds((prev) => prev.filter((id) => id !== targetId));
+    if (targetId.startsWith('gsync-')) {
+      setHiddenSyncedContactIds((prev) => {
+        const next = prev.includes(targetId) ? prev : [...prev, targetId];
+        try {
+          localStorage.setItem('wesxapp_hidden_synced_contacts', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    }
+    if (profileCircleContactId === targetId) {
+      setProfileCircleContactId(null);
+    }
+    if (activeContactId === targetId) {
+      setActiveContactId('');
+      setIsChatOpen(false);
+    }
+  };
+
+  const handleSendContactCardToWesxapp = (target: ChatContact, text: string) => {
+    promoteContactIfSynced(target);
+    const ttlSeconds = disappearingByContact[target.id] || 0;
+    const sharedMsg: ChatMessage = {
+      id: `card-${Date.now()}`,
+      senderId: 'me',
+      text,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      status: 'delivered',
+      expiresAt: ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : undefined,
+    };
+    setMessages((prev) => ({
+      ...prev,
+      [target.id]: [...(prev[target.id] || []), sharedMsg],
+    }));
+  };
 
   const promoteContactIfSynced = (target: ChatContact) => {
     if (!target.id.startsWith('gsync-')) return;
@@ -1088,14 +1157,25 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
           {wexListTab === 'chats' ? (
             /* Contact List directly on background */
             <div className="flex-1 overflow-y-auto px-2 sm:px-4 pt-2 pb-4 space-y-2">
-              {/* Sincronización directa de contactos del dispositivo sin necesidad de agregarlos manualmente */}
-              <div className="rounded-2xl bg-black/55 border border-emerald-500/25 backdrop-blur-md p-2.5">
-                <GoogleContactsSyncControl
-                  compact
-                  syncedCount={syncedGoogleContacts.length}
-                  onContactsSynced={(list) => setSyncedGoogleContacts(list)}
-                  onSignedOut={() => setSyncedGoogleContacts([])}
-                />
+              {/* Sincronización directa de contactos del dispositivo + agregar contacto manual */}
+              <div className="rounded-2xl bg-black/55 border border-emerald-500/25 backdrop-blur-md p-2.5 flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <GoogleContactsSyncControl
+                    compact
+                    syncedCount={syncedGoogleContacts.length}
+                    onContactsSynced={(list) => setSyncedGoogleContacts(list)}
+                    onSignedOut={() => setSyncedGoogleContacts([])}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDirectChatOpen(true)}
+                  className="p-2.5 rounded-xl bg-emerald-500/20 hover:bg-[#00ff66] text-emerald-300 hover:text-black border border-[#00ff66]/60 hover:border-[#00ff66] transition-all cursor-pointer shrink-0 shadow-[0_0_12px_rgba(0,255,102,0.22)] flex items-center justify-center"
+                  title="Agregar número telefónico y nombre de WhatsApp para chatear directo en app"
+                  aria-label="Agregar contacto"
+                >
+                  <UserPlus className="w-4 h-4" />
+                </button>
               </div>
 
               {filteredContacts.map((contact) => {
@@ -1108,7 +1188,11 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
                 return (
                   <div
                     key={contact.id}
-                    className="w-full flex items-center gap-3.5 px-3 py-3 rounded-xl transition-colors hover:bg-emerald-500/10"
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setLongPressContactId(contact.id);
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-colors hover:bg-emerald-500/10"
                   >
                     {/* Círculo de contacto: al tocarlo abre foto unificada WhatsApp/Wesxapp, 3 puntos y botones Llamar/Video/Buscar */}
                     <button
@@ -1159,6 +1243,13 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
                         ) : null}
                       </div>
                     </button>
+
+                    {/* Botón de mantener presionado: Eliminar o Enviar a... */}
+                    <LongPressHoldButton
+                      compact
+                      label={contact.name}
+                      onLongPress={() => setLongPressContactId(contact.id)}
+                    />
                   </div>
                 );
               })}
@@ -1209,61 +1300,6 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
               onClearCallHistory={handleClearCallHistory}
             />
           )}
-
-          {/* Dos buscadores hasta mero abajo: Wesxapp (verde) y LDtel (azul) + círculo Android blanco */}
-          <div className="sticky bottom-0 z-20 w-full px-2 sm:px-4 pb-3 pt-2 mt-auto space-y-2">
-            {/* Buscador verde: wex / Wesxapp */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsDirectChatOpen(true)}
-                className="p-2.5 rounded-xl bg-emerald-500/20 hover:bg-[#00ff66] text-emerald-300 hover:text-black border border-[#00ff66]/60 hover:border-[#00ff66] backdrop-blur-md transition-all cursor-pointer shrink-0 shadow-[0_0_12px_rgba(0,255,102,0.28)] flex items-center justify-center"
-                title="Agregar número telefónico y nombre de WhatsApp para chatear directo en app"
-              >
-                <UserPlus className="w-4 h-4" />
-              </button>
-
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#00ff66] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="search usuarios wex"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-emerald-950/65 backdrop-blur-md border border-[#00ff66]/65 text-xs text-white placeholder-emerald-200/70 focus:outline-none focus:border-[#00ff66] shadow-[0_0_12px_rgba(0,255,102,0.18)]"
-                />
-              </div>
-            </div>
-
-            {/* Buscador azul: LDtel + botón Android blanco (acceso único a LDtel) */}
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-sky-300 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={ldtelSearchQuery}
-                  onChange={(e) => setLdtelSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      onOpenLDtelChannel?.(undefined, ldtelSearchQuery);
-                    }
-                  }}
-                  placeholder="search usuarios y bots"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-sky-950/75 backdrop-blur-md border border-sky-400/75 text-xs text-white placeholder-sky-200/75 focus:outline-none focus:border-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.22)]"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onOpenLDtelChannel?.(undefined, ldtelSearchQuery)}
-                className="w-10 h-10 rounded-full bg-sky-500/85 hover:bg-sky-400 border-2 border-slate-200/90 text-white flex items-center justify-center shrink-0 cursor-pointer shadow-[0_0_14px_rgba(56,189,248,0.45)] transition-all hover:scale-105"
-                title="Abrir LDtel (usuarios, bots, grupos y canales)"
-                aria-label="Abrir LDtel"
-              >
-                <AndroidWhiteIcon className="w-5 h-5 text-white" />
-              </button>
-            </div>
-          </div>
         </div>
       ) : (
         /* Active Chat View — integrated directly onto the platform background */
@@ -1370,6 +1406,13 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
               >
                 <Video className="w-4 h-4" />
               </button>
+
+              {/* Botón de mantener presionado: Eliminar o Enviar a... */}
+              <LongPressHoldButton
+                compact
+                label={activeContact.name}
+                onLongPress={() => setLongPressContactId(activeContact.id)}
+              />
 
               {/* Botón de 3 puntos verticales (arriba lado derecho) */}
               <div className="relative" ref={threeDotsContainerRef}>
@@ -2033,6 +2076,16 @@ export const WhatsAppClient: React.FC<WhatsAppClientProps> = ({
         isOpen={callState.open}
         onClose={() => setCallState({ open: false, isVideo: false, targetContact: null })}
         onCallEnded={handleCallEnded}
+      />
+
+      {/* Press-and-Hold Contact Action Modal (Eliminar / Enviar a...) */}
+      <ContactLongPressActionModal
+        contact={mergedContacts.find((c) => c.id === longPressContactId) || null}
+        allContacts={mergedContacts}
+        onClose={() => setLongPressContactId(null)}
+        onDeleteContact={handleDeleteContact}
+        onSendToWesxappContact={handleSendContactCardToWesxapp}
+        onOpenContactChat={(contactId) => handleSelectContact(contactId)}
       />
     </div>
   );

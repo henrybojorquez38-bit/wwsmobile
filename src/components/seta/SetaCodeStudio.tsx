@@ -100,11 +100,29 @@ export function openWhatsAppChat(phone: string, text: string): void {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSimulate = () => {
-    setTestResult('Analizando sintaxis y seguridad con el compilador §ETA ★...');
-    setTimeout(() => {
-      setTestResult('✓ Compilación exitosa: Sin fugas de intents (Intent Redirection Safe). 0 advertencias.');
-    }, 800);
+  const handleStaticAnalysis = () => {
+    const code = current.code;
+    const checks: string[] = [];
+    if (code.includes('setPackage(')) checks.push('✓ Aislamiento de paquete con setPackage()');
+    if (code.includes('resolveActivity(')) checks.push('✓ Verificación previa resolveActivity()');
+    if (code.includes('Uri.encode(') || code.includes('encodeURIComponent(')) {
+      checks.push('✓ Codificación de parámetros URI');
+    }
+    if (code.includes('javascript:') || code.includes('data:')) {
+      checks.push('✓ Filtro explícito contra esquemas javascript:/data:');
+    }
+    if (code.includes('window.open(')) {
+      checks.push('ℹ Usa window.open() con noopener,noreferrer');
+    }
+    if (code.includes('Intent.ACTION_VIEW')) {
+      checks.push('ℹ Usa Intent.ACTION_VIEW');
+    }
+    const lineCount = code.split('\n').length;
+    const summary =
+      checks.length > 0
+        ? `Análisis estático local (${lineCount} líneas): ${checks.join(' · ')}`
+        : `Análisis estático local (${lineCount} líneas): sin hallazgos relevantes.`;
+    setTestResult(summary);
   };
 
   return (
@@ -183,11 +201,11 @@ export function openWhatsAppChat(phone: string, text: string): void {
               <span>{copied ? 'Copiado' : 'Copiar'}</span>
             </button>
             <button
-              onClick={handleSimulate}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-950 border border-emerald-500/40 hover:bg-emerald-900 text-emerald-300 transition-colors"
+              onClick={handleStaticAnalysis}
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-950 border border-emerald-500/40 hover:bg-emerald-900 text-emerald-300 transition-colors cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Ejecutar Test</span>
+              <span>Análisis estático</span>
             </button>
           </div>
         </div>

@@ -59,12 +59,15 @@ import {
   GiaPublicarPrepView,
   GiaSecondaryPanelView,
 } from './GiaToolsWorkspace';
+import { GametaUnifiedSearch } from './GametaUnifiedSearch';
 
 export type { DetectedCodeItem, MuseHistoryItem } from './giaTypes';
 
 interface ScanerMuseAiViewProps {
   onBack?: () => void;
   userLabel?: string;
+  onOpenWexContact?: (contactId: string) => void;
+  onOpenLDtelChannel?: (channelId?: string, query?: string) => void;
 }
 
 const PRIMARY_TABS: Array<{ id: PrimaryGiaTab; label: string; icon: React.ReactNode }> = [
@@ -157,7 +160,12 @@ type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => {
   ) => Promise<Array<{ format?: string; rawValue?: string }>>;
 };
 
-export const ScanerMuseAiView: React.FC<ScanerMuseAiViewProps> = ({ onBack, userLabel }) => {
+export const ScanerMuseAiView: React.FC<ScanerMuseAiViewProps> = ({
+  onBack,
+  userLabel,
+  onOpenWexContact,
+  onOpenLDtelChannel,
+}) => {
   // Navigation & Active Modes
   const [primaryTab, setPrimaryTab] = useState<PrimaryGiaTab>('chat');
   const [secondaryPanel, setSecondaryPanel] = useState<SecondaryGiaPanel>('none');
@@ -1138,6 +1146,16 @@ export const ScanerMuseAiView: React.FC<ScanerMuseAiViewProps> = ({ onBack, user
             );
           })}
         </div>
+
+        {/* Unified Search Bar (wex + LDtel/bots) + superbots AI Globe */}
+        <GametaUnifiedSearch
+          onOpenWexContact={onOpenWexContact}
+          onOpenLDtelChannel={onOpenLDtelChannel}
+          onSendToGiaChat={(txt) => {
+            setPrimaryTab('chat');
+            setChatInput(txt);
+          }}
+        />
       </div>
 
       {/* Expandable Secondary Panel */}

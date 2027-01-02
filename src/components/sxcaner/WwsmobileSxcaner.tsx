@@ -94,7 +94,7 @@ export const CubeSettingsModal: React.FC<{
 
   const handleClear = () => {
     try {
-      localStorage.setItem('wesxapp_cube_messages', JSON.stringify(INITIAL_CUBE_MESSAGES));
+      localStorage.setItem('wesxapp_cube_messages', JSON.stringify([]));
       window.dispatchEvent(new Event('wesxapp_cube_messages_updated'));
     } catch {}
     onClearMessages?.();
@@ -201,24 +201,17 @@ interface CubeMessage {
   timestamp: string;
 }
 
-const INITIAL_CUBE_MESSAGES: CubeMessage[] = [
-  {
-    id: 'cube-1',
-    sender: 'Nodo Cubo Verde',
-    isMe: false,
-    text: 'El Chat del cubo está desbloqueado y activo. Usa las pestañas de Chats, Estados, Comunidades y Llamadas.',
-    timestamp: 'Activo',
-  },
-];
-
 type CubeTab = 'chats' | 'estados' | 'comunidades' | 'llamadas';
 
 function loadCubeMessages(): CubeMessage[] {
   try {
     const raw = localStorage.getItem('wesxapp_cube_messages');
-    return raw ? (JSON.parse(raw) as CubeMessage[]) : INITIAL_CUBE_MESSAGES;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as CubeMessage[]).filter((m) => m.id !== 'cube-1');
   } catch {
-    return INITIAL_CUBE_MESSAGES;
+    return [];
   }
 }
 
@@ -356,31 +349,45 @@ export const WwsmobileSxcaner: React.FC<WwsmobileSxcanerProps> = ({
         {activeTab === 'chats' && (
           <>
             <div className="flex-1 px-2 sm:px-4 py-3 overflow-y-auto space-y-3">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}
-                >
+              {messages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center py-12 space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-black/45 border border-[#00ff66]/45 flex items-center justify-center">
+                    <GreenCubeLogo className="w-6 h-6" />
+                  </div>
+                  <div className="text-xs font-bold font-mono text-white">
+                    Sin mensajes en el cubo
+                  </div>
+                  <p className="text-[11px] text-neutral-300 max-w-xs">
+                    Escribe tu primer mensaje abajo para guardarlo localmente en este dispositivo.
+                  </p>
+                </div>
+              ) : (
+                messages.map((msg) => (
                   <div
-                    className={`max-w-[85%] md:max-w-[70%] rounded-2xl p-3.5 text-xs leading-relaxed border backdrop-blur-md shadow-md ${
-                      msg.isMe
-                        ? 'bg-[#064e3b]/80 text-white border-[#00ff66]/50 rounded-tr-sm'
-                        : 'bg-black/55 text-neutral-100 border-emerald-500/30 rounded-tl-sm'
-                    }`}
+                    key={msg.id}
+                    className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}
                   >
-                    {!msg.isMe && (
-                      <div className="text-[10px] font-mono font-bold text-[#00ff66] mb-1">
-                        {msg.sender}
+                    <div
+                      className={`max-w-[85%] md:max-w-[70%] rounded-2xl p-3.5 text-xs leading-relaxed border backdrop-blur-md shadow-md ${
+                        msg.isMe
+                          ? 'bg-[#064e3b]/80 text-white border-[#00ff66]/50 rounded-tr-sm'
+                          : 'bg-black/55 text-neutral-100 border-emerald-500/30 rounded-tl-sm'
+                      }`}
+                    >
+                      {!msg.isMe && (
+                        <div className="text-[10px] font-mono font-bold text-[#00ff66] mb-1">
+                          {msg.sender}
+                        </div>
+                      )}
+                      <div className="whitespace-pre-wrap">{msg.text}</div>
+                      <div className="flex items-center justify-end gap-1 mt-1 text-[10px] font-mono text-neutral-300">
+                        <span>{msg.timestamp}</span>
+                        {msg.isMe && <CheckCheck className="w-3.5 h-3.5 text-[#00ff66]" />}
                       </div>
-                    )}
-                    <div className="whitespace-pre-wrap">{msg.text}</div>
-                    <div className="flex items-center justify-end gap-1 mt-1 text-[10px] font-mono text-neutral-300">
-                      <span>{msg.timestamp}</span>
-                      {msg.isMe && <CheckCheck className="w-3.5 h-3.5 text-[#00ff66]" />}
                     </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
               <div ref={endRef} />
             </div>
 
@@ -416,49 +423,30 @@ export const WwsmobileSxcaner: React.FC<WwsmobileSxcanerProps> = ({
         )}
 
         {activeTab === 'estados' && (
-          <div className="flex-1 px-2 sm:px-4 py-4 overflow-y-auto space-y-3">
-            <div className="p-4 rounded-2xl bg-black/45 backdrop-blur-md border border-[#00ff66]/35 flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-emerald-950/75 border-2 border-[#00ff66] flex items-center justify-center shrink-0">
-                <GreenCubeLogo className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-white font-mono">SXcaner · Cubo Verde</div>
-                <div className="text-[11px] text-emerald-300 mt-0.5">
-                  Canal del cubo abierto y operativo dentro de Wesxapp / LDtel.
-                </div>
-              </div>
+          <div className="flex-1 px-2 sm:px-4 py-6 overflow-y-auto flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-14 h-14 rounded-full bg-black/50 backdrop-blur-md border border-[#00ff66]/60 flex items-center justify-center text-[#00ff66]">
+              <CircleDot className="w-6 h-6" />
             </div>
+            <div className="text-sm font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] font-mono">
+              Sin estados publicados
+            </div>
+            <p className="text-xs text-neutral-200 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] max-w-sm">
+              Aún no hay estados registrados en el cubo verde.
+            </p>
           </div>
         )}
 
         {activeTab === 'comunidades' && (
-          <div className="flex-1 px-2 sm:px-4 py-4 overflow-y-auto space-y-3">
-            {[
-              { name: 'wwsmobile sxcaner · Core', desc: 'Comunidad principal del cubo verde' },
-              { name: 'Sistemobile DC', desc: 'Espacio de módulos y organización interna' },
-            ].map((comm) => (
-              <div
-                key={comm.name}
-                className="p-4 rounded-2xl bg-black/45 backdrop-blur-md border border-emerald-500/30 flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-950/75 border border-[#00ff66]/50 flex items-center justify-center text-[#00ff66]">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold text-white font-mono">{comm.name}</div>
-                    <div className="text-[11px] text-neutral-300">{comm.desc}</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('chats')}
-                  className="px-3 py-1.5 rounded-lg bg-[#00ff66]/15 hover:bg-[#00ff66] text-[#00ff66] hover:text-black border border-[#00ff66]/50 text-[11px] font-mono font-bold cursor-pointer transition-colors"
-                >
-                  Entrar
-                </button>
-              </div>
-            ))}
+          <div className="flex-1 px-2 sm:px-4 py-6 overflow-y-auto flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-14 h-14 rounded-full bg-black/50 backdrop-blur-md border border-[#00ff66]/60 flex items-center justify-center text-[#00ff66]">
+              <Users className="w-6 h-6" />
+            </div>
+            <div className="text-sm font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] font-mono">
+              Sin comunidades creadas
+            </div>
+            <p className="text-xs text-neutral-200 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] max-w-sm">
+              Aún no hay comunidades guardadas en el cubo verde.
+            </p>
           </div>
         )}
 
@@ -481,7 +469,7 @@ export const WwsmobileSxcaner: React.FC<WwsmobileSxcanerProps> = ({
       <CubeSettingsModal
         isOpen={cubeSettingsOpen}
         onClose={() => setCubeSettingsOpen(false)}
-        onClearMessages={() => setMessages(INITIAL_CUBE_MESSAGES)}
+        onClearMessages={() => setMessages([])}
         onOpenGeneralSettings={onOpenSettings || onClose}
         onOpenWhatsApp={onOpenWhatsApp}
         onOpenChaTLD={onOpenChaTLD}

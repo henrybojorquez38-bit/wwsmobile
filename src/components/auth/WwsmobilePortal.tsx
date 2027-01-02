@@ -24,6 +24,7 @@ import {
 import { MsndigitalAccount, AppView } from '../../types';
 import { RESERVED_AI_HANDLES } from '../../data/aiBrainDefaults';
 import { GreenCubeLogo } from '../sxcaner/WwsmobileSxcaner';
+import { PWAInstallButton } from '../shared/PWAInstallButton';
 
 const FourPointStar: React.FC<{ className?: string; style?: React.CSSProperties }> = ({
   className = 'w-4 h-4 text-white',
@@ -204,6 +205,7 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
     }
 
     onRegisterMsncorreodigital(trimmedEmail, newPassword);
+    setEmailInput('');
     setNewPassword('');
     setConfirmPassword('');
     setShowLoginBar(false);
@@ -240,15 +242,19 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
       return;
     }
     onVerifyPhone(phoneInput.trim());
+    setPhoneInput('');
   };
 
   const handleAcceptAiHandle = (e: React.FormEvent) => {
     e.preventDefault();
     if (handleValidation.status !== 'valid') return;
     onClaimAiHandle(handleInput);
+    setHandleInput('');
   };
 
   const isRegistrationComplete = account.phoneVerified && account.aiHandleConfirmed;
+  const effectiveShowLoginBar = hasSavedAccounts ? true : showLoginBar;
+  const effectiveAuthTab = hasSavedAccounts ? 'returning' : authTab;
 
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col gap-6 font-sans">
@@ -276,6 +282,10 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Entrada · LDtel · Chat del cubo</span>
             </span>
+
+            <div className="mt-4 w-full max-w-xs">
+              <PWAInstallButton variant="card" />
+            </div>
           </div>
 
           {/* Right Column: Login OR 2-Step Registration (Phone + @wwsmobile.ai) */}
@@ -326,10 +336,12 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
 
                 <p className="text-xs sm:text-sm text-neutral-300 mt-1.5 max-w-md">
                   {!account.isLoggedIn
-                    ? 'Inicia sesión con tu cuenta registrada, número de celular o correo msncorreodigital en Wesxapp / LDtel.'
+                    ? hasSavedAccounts
+                      ? 'Ya tienes tu cuenta guardada en este dispositivo. Inicia sesión para entrar.'
+                      : 'Inicia sesión o crea tu cuenta por única vez en Wesxapp / LDtel.'
                     : isRegistrationComplete
-                      ? 'Registro completado. Ya puedes ingresar a wex o LDtel.'
-                      : 'Completa únicamente estos 2 pasos para activar tu cuenta en Wesxapp / LDtel.'}
+                      ? 'Tus datos ya quedaron guardados y los formularios de registro se ocultaron. Entra directo a tu cuenta.'
+                      : 'Completa únicamente los datos pendientes. Al guardarlos desaparecerán y no volverán a pedirse.'}
                 </p>
               </div>
             ) : (
@@ -349,105 +361,109 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
               </div>
             )}
 
-              {/* UNAUTHENTICATED: Login / Registration */}
+              {/* UNAUTHENTICATED: First-time registration (only shown once before any account is saved) OR Returning Login */}
               {!account.isLoggedIn ? (
                 <div className="w-full mt-6 space-y-3.5 text-left">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Option 1: Register at msncorreodigital */}
-                    <a
-                      href="https://msn-correodigital.ai.studio/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex flex-col justify-between gap-3 p-4 rounded-2xl bg-neutral-900/90 hover:bg-neutral-800/95 border border-emerald-500/35 hover:border-emerald-400 transition-all group shadow-md"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
-                          <UserCheck className="w-5 h-5" />
+                  {!hasSavedAccounts && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* Option 1: Register at msncorreodigital */}
+                      <a
+                        href="https://msn-correodigital.ai.studio/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex flex-col justify-between gap-3 p-4 rounded-2xl bg-neutral-900/90 hover:bg-neutral-800/95 border border-emerald-500/35 hover:border-emerald-400 transition-all group shadow-md"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="w-10 h-10 rounded-xl bg-emerald-950 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+                            <UserCheck className="w-5 h-5" />
+                          </div>
+                          <ExternalLink className="w-4 h-4 text-emerald-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                         </div>
-                        <ExternalLink className="w-4 h-4 text-emerald-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
-                          Registrarse en msncorreodigital
+                        <div>
+                          <div className="text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
+                            Registrarse en msncorreodigital
+                          </div>
+                          <div className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
+                            Abre msn-correodigital.ai.studio para crear tu cuenta de correo
+                          </div>
                         </div>
-                        <div className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
-                          Abre msn-correodigital.ai.studio para crear tu cuenta de correo
-                        </div>
-                      </div>
-                    </a>
+                      </a>
 
-                    {/* Option 2: Already registered / Sign in */}
-                    <button
-                      type="button"
-                      onClick={() => setShowLoginBar((prev) => !prev)}
-                      aria-expanded={showLoginBar}
-                      className={`flex flex-col justify-between gap-3 p-4 rounded-2xl border transition-all text-left group cursor-pointer shadow-md ${
-                        showLoginBar
-                          ? 'bg-purple-950/35 border-purple-400/70'
-                          : 'bg-neutral-900/90 hover:bg-neutral-800/95 border-neutral-700/80 hover:border-purple-400/60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <div className="w-10 h-10 rounded-xl bg-purple-950/70 border border-purple-500/40 flex items-center justify-center text-purple-300 shrink-0">
-                          <KeyRound className="w-5 h-5" />
+                      {/* Option 2: Already registered / Sign in */}
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginBar((prev) => !prev)}
+                        aria-expanded={effectiveShowLoginBar}
+                        className={`flex flex-col justify-between gap-3 p-4 rounded-2xl border transition-all text-left group cursor-pointer shadow-md ${
+                          effectiveShowLoginBar
+                            ? 'bg-purple-950/35 border-purple-400/70'
+                            : 'bg-neutral-900/90 hover:bg-neutral-800/95 border-neutral-700/80 hover:border-purple-400/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <div className="w-10 h-10 rounded-xl bg-purple-950/70 border border-purple-500/40 flex items-center justify-center text-purple-300 shrink-0">
+                            <KeyRound className="w-5 h-5" />
+                          </div>
+                          <ArrowRight
+                            className={`w-4 h-4 text-purple-300 shrink-0 transition-transform ${
+                              effectiveShowLoginBar ? 'rotate-90' : 'group-hover:translate-x-0.5'
+                            }`}
+                          />
                         </div>
-                        <ArrowRight
-                          className={`w-4 h-4 text-purple-300 shrink-0 transition-transform ${
-                            showLoginBar ? 'rotate-90' : 'group-hover:translate-x-0.5'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold text-white group-hover:text-purple-300 transition-colors">
-                          Ya estoy registrado y tengo mi cuenta
+                        <div>
+                          <div className="text-sm font-semibold text-white group-hover:text-purple-300 transition-colors">
+                            Ya estoy registrado y tengo mi cuenta
+                          </div>
+                          <div className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
+                            Entra con tu correo msncorreodigital, celular o cuenta @wwsmobile.ai
+                          </div>
                         </div>
-                        <div className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
-                          Entra con tu correo msncorreodigital, celular o cuenta @wwsmobile.ai
-                        </div>
-                      </div>
-                    </button>
-                  </div>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Login & Password Confirmation Bar */}
-                  {showLoginBar && (
+                  {effectiveShowLoginBar && (
                     <div className="mt-3 p-4 rounded-2xl bg-neutral-950 border border-emerald-500/40 space-y-3.5 shadow-2xl">
-                      {/* Switch between Returning Login and First-Time Password Registration */}
-                      <div className="grid grid-cols-2 gap-1.5 bg-neutral-900 p-1 rounded-xl border border-neutral-800 text-[11px] font-mono">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAuthTab('returning');
-                            setAuthError(null);
-                          }}
-                          className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
-                            authTab === 'returning'
-                              ? 'bg-emerald-500 text-black font-bold'
-                              : 'text-neutral-400 hover:text-white'
-                          }`}
-                        >
-                          Entrar con cuenta / celular
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAuthTab('first-time');
-                            setAuthError(null);
-                          }}
-                          className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
-                            authTab === 'first-time'
-                              ? 'bg-emerald-500 text-black font-bold'
-                              : 'text-neutral-400 hover:text-white'
-                          }`}
-                        >
-                          Primera vez (crear clave)
-                        </button>
-                      </div>
+                      {/* Only show First-Time creation tab before an account exists on this device */}
+                      {!hasSavedAccounts && (
+                        <div className="grid grid-cols-2 gap-1.5 bg-neutral-900 p-1 rounded-xl border border-neutral-800 text-[11px] font-mono">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthTab('returning');
+                              setAuthError(null);
+                            }}
+                            className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                              effectiveAuthTab === 'returning'
+                                ? 'bg-emerald-500 text-black font-bold'
+                                : 'text-neutral-400 hover:text-white'
+                            }`}
+                          >
+                            Entrar con cuenta / celular
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthTab('first-time');
+                              setAuthError(null);
+                            }}
+                            className={`py-1.5 px-2 rounded-lg transition-colors cursor-pointer ${
+                              effectiveAuthTab === 'first-time'
+                                ? 'bg-emerald-500 text-black font-bold'
+                                : 'text-neutral-400 hover:text-white'
+                            }`}
+                          >
+                            Primera vez (crear clave)
+                          </button>
+                        </div>
+                      )}
 
-                      {authTab === 'returning' ? (
+                      {effectiveAuthTab === 'returning' ? (
                         <form onSubmit={handleConfirmReturning} className="space-y-3">
                           <div className="text-xs font-mono text-emerald-400 font-semibold flex items-center gap-2">
                             <Lock className="w-3.5 h-3.5" />
-                            <span>Iniciar sesión con cuenta, celular o msncorreodigital</span>
+                            <span>Iniciar sesión con tu cuenta guardada</span>
                           </div>
 
                           <div>
@@ -568,10 +584,10 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                   )}
                 </div>
               ) : (
-                /* AUTHENTICATED ONBOARDING: ONLY Step 1 (Phone) + Step 2 (@wwsmobile.ai) + Bottom "wwsmobile chat" button once both done */
+                /* AUTHENTICATED: Each setup form disappears forever once saved; once complete, only direct account access remains */
                 <div className="w-full mt-5 space-y-4 text-left">
-                  {/* Paso 1: Registro de Número de Teléfono */}
-                  {!account.phoneVerified ? (
+                  {/* Paso 1: Registro de Número de Teléfono (solo se muestra una vez) */}
+                  {!account.phoneVerified && (
                     <form
                       onSubmit={handlePhoneSubmit}
                       className="p-4 rounded-2xl bg-amber-950/35 border border-amber-500/50 space-y-2.5"
@@ -580,9 +596,9 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                         <Phone className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <div className="text-xs text-amber-100">
                           <span className="font-bold block">
-                            Paso 1 · Registro de número de celular
+                            Registro de número de celular (única vez)
                           </span>
-                          Confirma tu número de teléfono para habilitar tu acceso en Wesxapp / LDtel.
+                          Confirma tu número de teléfono para guardarlo en tu cuenta.
                         </div>
                       </div>
                       <div className="flex gap-2">
@@ -597,30 +613,17 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                           type="submit"
                           className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs cursor-pointer"
                         >
-                          Confirmar
+                          Guardar
                         </button>
                       </div>
                       {phoneError && (
                         <div className="text-[11px] text-rose-400 font-mono">{phoneError}</div>
                       )}
                     </form>
-                  ) : (
-                    <div className="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/40 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 text-xs">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <div>
-                          <span className="text-neutral-300">Celular registrado: </span>
-                          <span className="font-mono font-bold text-emerald-300">
-                            {account.phoneNumber}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-mono text-emerald-400">Listo</span>
-                    </div>
                   )}
 
-                  {/* Paso 2: Nombre de cuenta personal @wwsmobile.ai */}
-                  {!account.aiHandleConfirmed ? (
+                  {/* Paso 2: Nombre de cuenta personal @wwsmobile.ai (solo se muestra una vez) */}
+                  {!account.aiHandleConfirmed && (
                     <form
                       onSubmit={handleAcceptAiHandle}
                       className="p-4 rounded-2xl bg-neutral-900/80 border border-emerald-500/35 space-y-3"
@@ -629,9 +632,9 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                         <Sparkles className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                         <div className="text-xs text-neutral-200">
                           <span className="font-bold text-white block">
-                            Paso 2 · Cuenta personal sin número (@wwsmobile.ai)
+                            Cuenta personal sin número (@wwsmobile.ai) (única vez)
                           </span>
-                          Escribe el nombre de tu IA para activar tu cuenta.
+                          Escribe el nombre de tu IA para guardarlo de forma permanente en tu cuenta.
                         </div>
                       </div>
 
@@ -672,36 +675,63 @@ export const WwsmobilePortal: React.FC<WwsmobilePortalProps> = ({
                         disabled={handleValidation.status !== 'valid'}
                         className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-neutral-800 disabled:text-neutral-500 text-black font-bold text-xs uppercase tracking-wider cursor-pointer disabled:cursor-not-allowed"
                       >
-                        Aceptar
+                        Guardar y entrar
                       </button>
                     </form>
-                  ) : (
-                    <div className="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/40 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 text-xs">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <div>
-                          <span className="text-neutral-300">Cuenta IA activa: </span>
-                          <span className="font-mono font-bold text-emerald-300">
-                            {account.aiHandle}@wwsmobile.ai
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-mono text-emerald-400">Listo</span>
-                    </div>
                   )}
 
-                  {/* Official "wwsmobile chat" Entry Button & Horizontal Sliding Globe Section */}
+                  {/* Direct Account Access once all one-time registration data is saved */}
                   <div className="w-full space-y-3 pt-2">
                     {isRegistrationComplete && (
-                      <button
-                        type="button"
-                        onClick={handleEnterChat}
-                        className="w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all shadow-[0_0_24px_rgba(0,255,102,0.45)] cursor-pointer"
-                      >
-                        <MessageSquare className="w-5 h-5" />
-                        <span>Entrar al Chat de la entrada</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
+                      <div className="space-y-2.5">
+                        <div className="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/40 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 text-xs">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            <div>
+                              <div className="font-semibold text-white">
+                                Tu cuenta está guardada
+                              </div>
+                              <div className="text-[11px] font-mono text-emerald-300">
+                                {account.aiHandle}@wwsmobile.ai
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono text-emerald-400 uppercase tracking-wider">
+                            Activa
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleEnterChat}
+                          className="w-full py-3.5 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all shadow-[0_0_24px_rgba(0,255,102,0.45)] cursor-pointer"
+                        >
+                          <MessageSquare className="w-5 h-5" />
+                          <span>Entrar a tu cuenta (wex)</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+
+                        {onNavigateView && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onNavigateView('chatld')}
+                              className="py-2.5 px-3 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 border border-emerald-500/35 text-xs font-mono text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <Send className="w-3.5 h-3.5 -rotate-12" />
+                              <span>LDtel</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onNavigateView('wwsmobile-sx')}
+                              className="py-2.5 px-3 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 border border-emerald-500/35 text-xs font-mono text-emerald-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                            >
+                              <GreenCubeLogo className="w-3.5 h-3.5" glow={false} />
+                              <span>Chat del cubo</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {/* Horizontal Sliding Track with Globe (Outside the chat box at same height level) */}

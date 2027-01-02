@@ -30,18 +30,12 @@ export const IntentStudio: React.FC<IntentStudioProps> = ({ onAskSeta }) => {
   // Chromium IntentHandler state
   const [targetPackage, setTargetPackage] = useState('com.whatsapp');
   const [chromiumAction, setChromiumAction] = useState('android.intent.action.VIEW');
-  const [chromiumUri, setChromiumUri] = useState(
-    'https://wa.me/525512345678?text=Hola%20desde%20Chromium'
-  );
+  const [chromiumUri, setChromiumUri] = useState('https://wa.me/?text=Hola');
   const [flagNewTask, setFlagNewTask] = useState(true);
   const [flagClearTop, setFlagClearTop] = useState(true);
 
   const [copiedCli, setCopiedCli] = useState(false);
-  const [dispatchLogs, setDispatchLogs] = useState<string[]>([
-    '[INIT] SXcanerRouter cargado (sistemobile.dc.sxcaner.SXcanerRouter)',
-    '[READY] GadraelOriginGuard y MinomusVerifier activos en canal mensajeria.directa',
-    '[STANDBY] Evaluando isMessagingDeepLink() para esquema whatsapp:// y https://wa.me/',
-  ]);
+  const [dispatchLogs, setDispatchLogs] = useState<string[]>([]);
 
   // Real-time deep link evaluation method equivalent to SXcanerRouter.isMessagingDeepLink()
   const isSxUriDeepLink = (uri: string): boolean => {
@@ -60,40 +54,50 @@ export const IntentStudio: React.FC<IntentStudioProps> = ({ onAskSeta }) => {
     setTimeout(() => setCopiedCli(false), 2000);
   };
 
-  const handleSimulateDispatch = () => {
+  const handleValidateUri = () => {
     const timestamp = new Date().toLocaleTimeString();
+    const raw = (engineMode === 'sxcaner' ? sxUri : chromiumUri).trim();
+    const lower = raw.toLowerCase();
+    const isBlockedScheme =
+      lower.startsWith('javascript:') ||
+      lower.startsWith('data:') ||
+      lower.startsWith('vbscript:') ||
+      lower.startsWith('file:');
+
+    let parsedProtocol = 'inválido';
+    let parsedHost = '';
+    try {
+      const parsed = new URL(raw);
+      parsedProtocol = parsed.protocol;
+      parsedHost = parsed.host;
+    } catch {
+      // keep inválido
+    }
+
+    const isMessagingLink = isSxUriDeepLink(raw);
 
     if (engineMode === 'sxcaner') {
-      const isValid = isSxUriDeepLink(sxUri);
-      const isTrusted = isValid && (sxUri.includes('wa.me') || sxUri.includes('whatsapp://'));
       const newLogs = [
-        `[${timestamp}] [SXcanerRouter] Evaluando solicitud saliente: action=${sxAction}`,
-        `[${timestamp}] [SXcanerRouter] URI recibida: ${sxUri}`,
-        `[${timestamp}] [SXcanerRouter] Verificando isMessagingDeepLink(): enlaceValido=${isValid}, canal=${sxChannel}`,
-        `[${timestamp}] [GadraelGuard] Sanitizando atributos internos de Sistemobile DC antes de abrir enlace externo (${
-          isTrusted ? 'TRUSTED_ORIGIN' : 'SANITIZED_BY_GADRAEL'
-        })`,
-        `[${timestamp}] [MinomusVerifier] Sello de integridad aplicado: EXTRA_MINOMUS_SIGNATURE=sig_dc_minomus_${Date.now()}`,
-        `[${timestamp}] [MsnBridge] Canal activo: dc.sistemobile.msn_correo_digital -> 200 OK`,
-        `[${timestamp}] [SXcanerRouter] Despacho exitoso -> Lanzando canal ${sxChannel} hacia https://wwsmobile.ai.studio`,
+        `[${timestamp}] Validación local de URI (sin envío externo)`,
+        `[${timestamp}] action=${sxAction} · canal=${sxChannel}`,
+        `[${timestamp}] Esquema detectado: ${parsedProtocol}${parsedHost ? ` (${parsedHost})` : ''}`,
+        isBlockedScheme
+          ? `[${timestamp}] BLOQUEADO: esquema peligroso detectado.`
+          : `[${timestamp}] enlaceValido=${isMessagingLink} (solo se aceptan whatsapp:// y https://wa.me/)`,
       ];
       setDispatchLogs((prev) => [...prev, ...newLogs]);
     } else {
-      const isSafe = chromiumUri.startsWith('https://wa.me') || chromiumUri.startsWith('whatsapp://');
-      const logs = [
-        `[${timestamp}] Analizando intención con IntentHandler.java...`,
-        `[${timestamp}] ACTION: ${chromiumAction}`,
-        `[${timestamp}] PACKAGE: ${targetPackage} (${
-          targetPackage === 'com.whatsapp' ? 'VALIDADO OFICIAL' : 'TERCERO'
-        })`,
-        `[${timestamp}] URI SANITIZATION: ${
-          isSafe ? 'APROBADA (Esquema seguro)' : 'ADVERTENCIA (Esquema desconocido)'
-        }`,
-        `[${timestamp}] DISPATCH STATUS: ${
-          isSafe ? '200 OK -> com.whatsapp lanzado con éxito' : 'BLOQUEADO por seguridad de Chromium'
-        }`,
+      const newLogs = [
+        `[${timestamp}] Validación local de Intent URI (no ejecuta ADB ni abre Android)`,
+        `[${timestamp}] ACTION=${chromiumAction} · PACKAGE=${targetPackage}`,
+        `[${timestamp}] Esquema detectado: ${parsedProtocol}${parsedHost ? ` (${parsedHost})` : ''}`,
+        isBlockedScheme
+          ? `[${timestamp}] BLOQUEADO: esquema no permitido (${parsedProtocol}).`
+          : isMessagingLink
+          ? `[${timestamp}] OK: URI coincide con esquema de mensajería permitido.`
+          : `[${timestamp}] ADVERTENCIA: URI fuera de whatsapp:// o https://wa.me/.`,
       ];
-      setDispatchLogs((prev) => [...prev, ...logs]);
+      setDispatchLogs((prev) => [...prev, ...newLogs]);
     }
   };
 
@@ -331,13 +335,11 @@ export const IntentStudio: React.FC<IntentStudioProps> = ({ onAskSeta }) => {
 
           <div className="flex gap-3">
             <button
-              onClick={handleSimulateDispatch}
+              onClick={handleValidateUri}
               className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-black font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(0,255,102,0.3)] transition-all cursor-pointer"
             >
               <Play className="w-4 h-4 text-black" />
-              <span>
-                {engineMode === 'sxcaner' ? 'Despachar con SXcanerRouter' : 'Simular Despacho'}
-              </span>
+              <span>Validar URI localmente</span>
             </button>
           </div>
         </div>
@@ -362,22 +364,26 @@ export const IntentStudio: React.FC<IntentStudioProps> = ({ onAskSeta }) => {
           </div>
 
           <div className="flex-1 p-4 overflow-y-auto space-y-1.5 max-h-[360px]">
-            {dispatchLogs.map((log, idx) => (
-              <div
-                key={idx}
-                className={`leading-relaxed ${
-                  log.includes('OK') || log.includes('enlaceValido=true') || log.includes('exitoso')
-                    ? 'text-emerald-400 font-bold'
-                    : log.includes('BLOQUEADO') || log.includes('ADVERTENCIA')
-                    ? 'text-amber-400'
-                    : log.includes('Gadrael') || log.includes('Minomus')
-                    ? 'text-purple-300'
-                    : 'text-neutral-400'
-                }`}
-              >
-                {log}
+            {dispatchLogs.length === 0 ? (
+              <div className="text-neutral-500 text-[11px] py-8 text-center">
+                Sin validaciones aún. Pulsa &ldquo;Validar URI localmente&rdquo; para inspeccionar el enlace real.
               </div>
-            ))}
+            ) : (
+              dispatchLogs.map((log, idx) => (
+                <div
+                  key={idx}
+                  className={`leading-relaxed ${
+                    log.includes('OK:') || log.includes('enlaceValido=true')
+                      ? 'text-emerald-400 font-bold'
+                      : log.includes('BLOQUEADO') || log.includes('ADVERTENCIA') || log.includes('enlaceValido=false')
+                      ? 'text-amber-400'
+                      : 'text-neutral-400'
+                  }`}
+                >
+                  {log}
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

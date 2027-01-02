@@ -42,11 +42,6 @@ import { VaultView } from './components/vault/VaultView';
 import { AccountSettings } from './components/settings/AccountSettings';
 import { SistemobileNetwork } from './components/network/SistemobileNetwork';
 import { FloatingAiGlobe } from './components/seta/FloatingAiGlobe';
-import {
-  WwsmobileSxcaner,
-  GreenCubeLogo,
-  CubeSettingsModal,
-} from './components/sxcaner/WwsmobileSxcaner';
 import { ChaTLDView } from './components/chatld/ChaTLDView';
 import { InstavipApp } from './components/instavip/InstavipApp';
 import {
@@ -54,6 +49,8 @@ import {
   WexProfileSettings,
   DEFAULT_WEX_PROFILE,
 } from './components/whatsapp/WexSettingsPage';
+import { PWAInstallButton } from './components/shared/PWAInstallButton';
+import { OfflineIndicator } from './components/shared/OfflineIndicator';
 
 const ScanerMuseAiView = lazy(() => import('./components/gia/ScanerMuseAiView'));
 
@@ -85,9 +82,17 @@ export default function App() {
   const [registeredAccounts, setRegisteredAccounts] = useState<MsndigitalAccount[]>(() =>
     loadStored('wwsmobile_registered_accounts', [])
   );
-  const [enteredChat, setEnteredChat] = useState<boolean>(() =>
-    loadStored('wwsmobile_entered_chat', false)
-  );
+  const [enteredChat, setEnteredChat] = useState<boolean>(() => {
+    const storedAcc = loadStored<MsndigitalAccount>('wwsmobile_account', DEFAULT_ACCOUNT);
+    if (
+      storedAcc.isLoggedIn &&
+      storedAcc.phoneVerified &&
+      storedAcc.aiHandleConfirmed
+    ) {
+      return true;
+    }
+    return loadStored('wwsmobile_entered_chat', false);
+  });
 
   const isOnboardingComplete =
     account.isLoggedIn && account.phoneVerified && account.aiHandleConfirmed;
@@ -96,19 +101,17 @@ export default function App() {
   const [currentView, setCurrentView] = useState<AppView>(() => {
     if (typeof window !== 'undefined') {
       if (isSxRoute(window.location.pathname)) {
-        return 'wwsmobile-sx';
+        return 'whatsapp';
       }
       if (isChatLDRoute(window.location.pathname)) {
         return 'chatld';
       }
     }
     const storedAcc = loadStored<MsndigitalAccount>('wwsmobile_account', DEFAULT_ACCOUNT);
-    const storedEntered = loadStored<boolean>('wwsmobile_entered_chat', false);
     if (
       storedAcc.isLoggedIn &&
       storedAcc.phoneVerified &&
-      storedAcc.aiHandleConfirmed &&
-      storedEntered
+      storedAcc.aiHandleConfirmed
     ) {
       return 'whatsapp';
     }
@@ -133,6 +136,16 @@ export default function App() {
   const [matrixHudOpen, setMatrixHudOpen] = useState(false);
   const [showMatrixHudButton, setShowMatrixHudButton] = useState(false);
   const [wexFilter, setWexFilter] = useState<'all' | 'groups'>('all');
+  const [wexigramTab, setWexigramTab] = useState<'chats' | 'social'>(() =>
+    typeof window !== 'undefined' && isSxRoute(window.location.pathname) ? 'social' : 'chats'
+  );
+  const [instavipInitialTab, setInstavipInitialTab] = useState<'feed' | 'messages'>(() =>
+    typeof window !== 'undefined' && isSxRoute(window.location.pathname) ? 'messages' : 'feed'
+  );
+  const [instavipMessageSection, setInstavipMessageSection] = useState<'external' | 'internal' | 'cube'>(() =>
+    typeof window !== 'undefined' && isSxRoute(window.location.pathname) ? 'cube' : 'external'
+  );
+  const [wexTargetContactId, setWexTargetContactId] = useState<string | null>(null);
   const [ldtelTargetChannelId, setLdtelTargetChannelId] = useState<string | null>(null);
   const [ldtelSearchFromWex, setLdtelSearchFromWex] = useState<string>('');
   const matrixHudContainerRef = useRef<HTMLDivElement>(null);
@@ -149,7 +162,6 @@ export default function App() {
     }
   });
   const [wexSettingsOpen, setWexSettingsOpen] = useState(false);
-  const [cubeSettingsOpen, setCubeSettingsOpen] = useState(false);
   const [wexProfile, setWexProfile] = useState<WexProfileSettings>(() =>
     loadStored('wesxapp_wex_profile', DEFAULT_WEX_PROFILE)
   );
@@ -267,7 +279,10 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       if (isSxRoute(window.location.pathname)) {
-        setCurrentView('wwsmobile-sx');
+        setWexigramTab('social');
+        setInstavipInitialTab('messages');
+        setInstavipMessageSection('cube');
+        setCurrentView('whatsapp');
       } else if (isChatLDRoute(window.location.pathname)) {
         setCurrentView('chatld');
       } else if (isInsideApp) {
@@ -280,16 +295,27 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [isInsideApp]);
 
+  const openCubeInWexigram = () => {
+    setMenuOpen(false);
+    setWexFilter('all');
+    setWexigramTab('social');
+    setInstavipInitialTab('messages');
+    setInstavipMessageSection('cube');
+    setCurrentView('whatsapp');
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+  };
+
   const navigateView = (view: AppView) => {
     setMenuOpen(false);
+    if (view === 'wwsmobile-sx') {
+      openCubeInWexigram();
+      return;
+    }
     setCurrentView(view);
     if (typeof window !== 'undefined') {
-      const targetPath =
-        view === 'wwsmobile-sx'
-          ? '/sistemobile.ai.studio/sx'
-          : view === 'chatld'
-          ? '/chatld'
-          : '/';
+      const targetPath = view === 'chatld' ? '/chatld' : '/';
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
@@ -419,41 +445,61 @@ export default function App() {
   };
 
   const handleVerifyPhone = (phone: string) => {
+    if (account.phoneVerified && account.phoneNumber) return;
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setAccount((prev) => ({
-      ...prev,
-      phoneNumber: phone,
-      phoneVerified: true,
-      isNewToWwsmobile: false,
-      history: [
-        {
-          id: `hist-phone-${Date.now()}`,
-          event: 'Teléfono confirmado en wwsmobile',
-          detail: `Número verificado: ${phone}`,
-          timestamp: nowStr,
-        },
-        ...prev.history,
-      ],
-    }));
+    setAccount((prev) => {
+      if (prev.phoneVerified && prev.phoneNumber) return prev;
+      return {
+        ...prev,
+        phoneNumber: phone,
+        phoneVerified: true,
+        isNewToWwsmobile: false,
+        history: [
+          {
+            id: `hist-phone-${Date.now()}`,
+            event: 'Teléfono confirmado en wwsmobile',
+            detail: `Número verificado: ${phone}`,
+            timestamp: nowStr,
+          },
+          ...prev.history,
+        ],
+      };
+    });
+    if (account.isLoggedIn && account.aiHandleConfirmed) {
+      setEnteredChat(true);
+      if (currentView === 'home') {
+        navigateView('whatsapp');
+      }
+    }
   };
 
   const handleClaimAiHandle = (handle: string) => {
+    if (account.aiHandleConfirmed && account.aiHandle) return;
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     setClaimedHandles((prev) => (prev.includes(handle) ? prev : [...prev, handle]));
-    setAccount((prev) => ({
-      ...prev,
-      aiHandle: handle,
-      aiHandleConfirmed: true,
-      history: [
-        {
-          id: `hist-ai-${Date.now()}`,
-          event: 'Cuenta IA sin número activada',
-          detail: `Identificador asignado: ${handle}@wwsmobile.ai`,
-          timestamp: nowStr,
-        },
-        ...prev.history,
-      ],
-    }));
+    setAccount((prev) => {
+      if (prev.aiHandleConfirmed && prev.aiHandle) return prev;
+      return {
+        ...prev,
+        aiHandle: handle,
+        aiHandleConfirmed: true,
+        history: [
+          {
+            id: `hist-ai-${Date.now()}`,
+            event: 'Cuenta IA sin número activada',
+            detail: `Identificador asignado: ${handle}@wwsmobile.ai`,
+            timestamp: nowStr,
+          },
+          ...prev.history,
+        ],
+      };
+    });
+    if (account.isLoggedIn && account.phoneVerified) {
+      setEnteredChat(true);
+      if (currentView === 'home') {
+        navigateView('whatsapp');
+      }
+    }
   };
 
   const handleEnterWwsmobileChat = () => {
@@ -643,115 +689,61 @@ export default function App() {
               aria-label="Navegación principal"
               className="order-3 md:order-2 w-full md:w-auto flex items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0 scrollbar-thin"
             >
-              {/* Columna ordenada: Grupos -> wex ABIERTO -> Chat del cubo */}
-              <div className="flex flex-col items-stretch gap-1 shrink-0">
+              {/* Barra unificada: Grupos + wexigram (con Chat del cubo integrado dentro) */}
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
+                    setWexigramTab('chats');
                     setWexFilter((prev) =>
-                      currentView === 'whatsapp' && prev === 'groups' ? 'all' : 'groups'
+                      currentView === 'whatsapp' && wexigramTab === 'chats' && prev === 'groups'
+                        ? 'all'
+                        : 'groups'
                     );
                     navigateView('whatsapp');
                   }}
-                  className={`px-2.5 py-0.5 rounded-lg font-mono text-[10px] flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer border ${
-                    currentView === 'whatsapp' && wexFilter === 'groups'
+                  className={`px-2.5 py-1.5 rounded-xl font-mono text-xs flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer border ${
+                    currentView === 'whatsapp' && wexigramTab === 'chats' && wexFilter === 'groups'
                       ? 'bg-emerald-500 text-black font-bold border-emerald-300 shadow-[0_0_10px_rgba(0,255,102,0.3)]'
                       : 'bg-neutral-900/80 text-emerald-300 border-emerald-500/30 hover:border-emerald-400 hover:text-white'
                   }`}
-                  title="Ver grupos en wex"
+                  title="Ver grupos en wexigram"
                 >
-                  <Users className="w-3 h-3" />
+                  <Users className="w-3.5 h-3.5" />
                   <span>Grupos</span>
                 </button>
 
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setWexSettingsOpen(true)}
-                    className={`p-1.5 rounded-xl border transition-all cursor-pointer shrink-0 ${
-                      wexSettingsOpen
-                        ? 'bg-[#00ff66] text-black border-emerald-200 shadow-[0_0_12px_rgba(0,255,102,0.5)]'
-                        : 'bg-neutral-900/80 text-emerald-300 border-emerald-500/35 hover:border-[#00ff66] hover:text-[#00ff66]'
-                    }`}
-                    title="Ajustes de wex"
-                    aria-label="Ajustes de wex"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWexFilter('all');
-                      navigateView('whatsapp');
-                    }}
-                    className={`flex-1 px-3 py-1 rounded-xl font-mono text-xs flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer border ${
-                      currentView === 'whatsapp' && wexFilter === 'all'
-                        ? 'bg-emerald-500 text-black font-bold border-emerald-300 shadow-[0_0_12px_rgba(0,255,102,0.3)]'
-                        : 'bg-neutral-900/80 text-neutral-200 border-emerald-500/20 hover:border-emerald-500/50 hover:text-emerald-300'
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWexFilter('all');
+                    navigateView('whatsapp');
+                  }}
+                  className={`px-3 py-1.5 rounded-xl font-mono text-xs flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer border ${
+                    (currentView === 'whatsapp' && wexFilter === 'all') ||
+                    currentView === 'instavip'
+                      ? 'bg-gradient-to-r from-emerald-500 via-pink-500 to-violet-600 text-white font-extrabold border-pink-200 shadow-[0_0_16px_rgba(236,72,153,0.45)]'
+                      : 'bg-gradient-to-r from-emerald-950/90 via-pink-950/80 to-purple-950/85 text-neutral-100 border-pink-500/45 hover:from-emerald-500 hover:via-pink-500 hover:to-violet-600 hover:text-white hover:border-pink-200 shadow-[0_0_10px_rgba(0,255,102,0.2)]'
+                  }`}
+                  title="Abrir wexigram (Chats, Cubo verde, Feed, Reels e Historias)"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
+                  <Instagram className="w-3.5 h-3.5 text-pink-200 shrink-0" />
+                  <span>wexigram</span>
+                  <span
+                    className={`text-[9px] px-1.5 py-0.5 rounded font-bold tracking-wide ${
+                      (currentView === 'whatsapp' && wexFilter === 'all') ||
+                      currentView === 'instavip'
+                        ? 'bg-black/25 text-white'
+                        : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'
                     }`}
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>wex</span>
-                    <span
-                      className={`text-[9px] px-1.5 py-0.5 rounded font-bold tracking-wide ${
-                        currentView === 'whatsapp' && wexFilter === 'all'
-                          ? 'bg-black/20 text-black'
-                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                      }`}
-                    >
-                      ABIERTO
-                    </span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => navigateView('wwsmobile-sx')}
-                    className={`flex-1 px-2.5 py-0.5 rounded-lg font-mono text-[10px] flex items-center justify-center gap-1 whitespace-nowrap transition-all cursor-pointer border ${
-                      currentView === 'wwsmobile-sx'
-                        ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 text-white font-bold border-amber-200 shadow-[0_0_14px_rgba(234,88,12,0.55)]'
-                        : 'bg-gradient-to-r from-amber-950/85 via-orange-950/80 to-red-950/85 text-amber-300 border-orange-500/55 hover:from-amber-700/80 hover:via-orange-700/80 hover:to-red-700/80 hover:border-amber-300 hover:text-white shadow-[0_0_10px_rgba(217,119,6,0.28)]'
-                    }`}
-                    title="Abrir Chat del cubo"
-                  >
-                    <GreenCubeLogo className="w-3 h-3" glow={false} />
-                    <span>Chat del cubo</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCubeSettingsOpen(true)}
-                    className={`p-1 rounded-lg border transition-all cursor-pointer shrink-0 ${
-                      cubeSettingsOpen
-                        ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-red-600 text-white border-amber-200 shadow-[0_0_14px_rgba(234,88,12,0.55)]'
-                        : 'bg-gradient-to-r from-amber-950/85 via-orange-950/80 to-red-950/85 text-amber-300 border-orange-500/55 hover:from-amber-700/80 hover:via-orange-700/80 hover:to-red-700/80 hover:border-amber-300 hover:text-white shadow-[0_0_10px_rgba(217,119,6,0.28)]'
-                    }`}
-                    title="Ajustes del cubo"
-                    aria-label="Ajustes del cubo"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    ABIERTO
+                  </span>
+                </button>
               </div>
 
               <span className="hidden sm:inline-block h-5 w-px bg-emerald-500/20 mx-0.5 shrink-0" />
-
-              {/* Instagram · Instavip */}
-              <button
-                type="button"
-                onClick={() => navigateView('instavip')}
-                className={`px-3 py-1.5 rounded-xl font-mono text-xs flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer border ${
-                  currentView === 'instavip'
-                    ? 'bg-gradient-to-r from-amber-500 via-pink-500 to-violet-600 text-white font-extrabold border-pink-200 shadow-[0_0_16px_rgba(236,72,153,0.55)]'
-                    : 'bg-gradient-to-r from-pink-950/85 via-purple-950/85 to-orange-950/85 text-pink-200 border-pink-500/50 hover:from-amber-500 hover:via-pink-500 hover:to-violet-600 hover:text-white hover:border-pink-200 shadow-[0_0_12px_rgba(236,72,153,0.28)]'
-                }`}
-                title="Abrir Instagram · Instavip"
-              >
-                <Instagram className="w-3.5 h-3.5" />
-                <span>Instagram · Instavip</span>
-              </button>
 
               {/* GIA · Scaner Muse AI (Solaris GAMETA Core) */}
               <button
@@ -783,8 +775,9 @@ export default function App() {
               </button>
             </nav>
 
-            {/* Right: 3-Lines Hamburger Menu Button for secondary tools & profile */}
-            <div className="relative order-2 md:order-3 shrink-0">
+            {/* Right: Download App button (with custom logo) + 3-Lines Hamburger Menu Button */}
+            <div className="relative order-2 md:order-3 shrink-0 flex items-center gap-2">
+              <PWAInstallButton variant="header" />
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
@@ -907,7 +900,7 @@ export default function App() {
         {/* Main Content Area */}
         <main
           className={
-            currentView === 'whatsapp' || currentView === 'wwsmobile-sx'
+            currentView === 'whatsapp' || currentView === 'instavip'
               ? 'flex-1 flex flex-col w-full min-h-0 px-2 sm:px-4 pt-2 pb-0'
               : 'flex-1 p-4 md:p-6 flex flex-col items-center justify-center'
           }
@@ -927,32 +920,100 @@ export default function App() {
             />
           )}
 
-          {/* Chat de la entrada (ABIERTO) */}
-          {currentView === 'whatsapp' && (
-            <WhatsAppClient
-              aiHandle={account.aiHandle}
-              userPhone={account.phoneNumber}
-              existingPhones={Array.from(
-                new Set(
-                  [account.phoneNumber, ...registeredAccounts.map((a) => a.phoneNumber)].filter(
-                    Boolean
-                  )
-                )
-              )}
-              soul={soul}
-              memory={memory}
-              identity={identity}
-              onOpenSetaStudio={handleAskSeta}
-              sharedMessageFromSeta={sharedMessage}
-              sharedMediaFromSeta={sharedMedia}
-              externalFilter={wexFilter}
-              onOpenLDtelChannel={(channelId, query) => {
-                setLdtelTargetChannelId(channelId || null);
-                setLdtelSearchFromWex(query || '');
-                navigateView('chatld');
-              }}
-            />
-          )}
+          {/* wexigram (Fusión de wex Chats + Instavip Feed/Reels/Historias) */}
+          {(currentView === 'whatsapp' || currentView === 'instavip') && (() => {
+            const activeWexigramTab =
+              currentView === 'instavip' ? 'social' : wexigramTab;
+            return (
+              <div className="flex-1 flex flex-col w-full min-h-0 gap-2">
+                {/* Unified Wexigram Switcher Bar */}
+                <div className="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-neutral-950/90 border border-emerald-500/25 backdrop-blur-xl shadow-lg">
+                  <div className="flex items-center gap-2 font-mono text-xs font-extrabold tracking-tight">
+                    <span className="bg-gradient-to-r from-emerald-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
+                      wexigram
+                    </span>
+                    <span className="hidden sm:inline text-[10px] font-normal text-neutral-400">
+                      Chats · Feed · Reels · Historias
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 bg-black/70 p-1 rounded-xl border border-neutral-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWexigramTab('chats');
+                        if (currentView !== 'whatsapp') navigateView('whatsapp');
+                      }}
+                      className={`px-3 py-1 rounded-lg font-mono text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                        activeWexigramTab === 'chats'
+                          ? 'bg-emerald-500 text-black font-bold shadow-[0_0_10px_rgba(0,255,102,0.35)]'
+                          : 'text-neutral-300 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Chats · wex</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWexigramTab('social');
+                        if (currentView !== 'whatsapp') navigateView('whatsapp');
+                      }}
+                      className={`px-3 py-1 rounded-lg font-mono text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                        activeWexigramTab === 'social'
+                          ? 'bg-gradient-to-r from-amber-500 via-pink-500 to-violet-600 text-white font-bold shadow-[0_0_12px_rgba(236,72,153,0.4)]'
+                          : 'text-neutral-300 hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      <Instagram className="w-3.5 h-3.5" />
+                      <span>Feed · Reels</span>
+                    </button>
+                  </div>
+                </div>
+
+                {activeWexigramTab === 'chats' ? (
+                  <WhatsAppClient
+                    aiHandle={account.aiHandle}
+                    userPhone={account.phoneNumber}
+                    existingPhones={Array.from(
+                      new Set(
+                        [
+                          account.phoneNumber,
+                          ...registeredAccounts.map((a) => a.phoneNumber),
+                        ].filter(Boolean)
+                      )
+                    )}
+                    soul={soul}
+                    memory={memory}
+                    identity={identity}
+                    onOpenSetaStudio={handleAskSeta}
+                    sharedMessageFromSeta={sharedMessage}
+                    sharedMediaFromSeta={sharedMedia}
+                    externalFilter={wexFilter}
+                    onOpenLDtelChannel={(channelId, query) => {
+                      setLdtelTargetChannelId(channelId || null);
+                      setLdtelSearchFromWex(query || '');
+                      navigateView('chatld');
+                    }}
+                    initialContactId={wexTargetContactId}
+                    onConsumeInitialContactId={() => setWexTargetContactId(null)}
+                  />
+                ) : (
+                  <InstavipApp
+                    embedded
+                    initialTab={instavipInitialTab}
+                    initialMessageSection={instavipMessageSection}
+                    onBackToWesxapp={() => {
+                      setWexigramTab('chats');
+                      if (currentView !== 'whatsapp') navigateView('whatsapp');
+                    }}
+                    defaultAuthorName={wexProfile.displayName || account.aiHandle || ''}
+                  />
+                )}
+              </div>
+            );
+          })()}
 
           {/* LDtel (Telegram de SXcaner integrado dentro de Wesxapp / LDtel) */}
           {currentView === 'chatld' && (
@@ -961,17 +1022,6 @@ export default function App() {
               onGoToEntryChat={() => navigateView('whatsapp')}
               initialChannelId={ldtelTargetChannelId}
               initialSearchQuery={ldtelSearchFromWex}
-            />
-          )}
-
-          {/* Chat del cubo (Desbloqueado) */}
-          {currentView === 'wwsmobile-sx' && (
-            <WwsmobileSxcaner
-              account={account}
-              onClose={() => navigateView('settings')}
-              onOpenWhatsApp={() => navigateView('whatsapp')}
-              onOpenChaTLD={() => navigateView('chatld')}
-              onOpenSettings={() => navigateView('settings')}
             />
           )}
 
@@ -985,16 +1035,9 @@ export default function App() {
               onVerifyPhone={handleVerifyPhone}
               onLogout={handleLogout}
               onOpenWhatsApp={() => navigateView('whatsapp')}
-              onOpenSxcaner={() => navigateView('wwsmobile-sx')}
+              onOpenSxcaner={openCubeInWexigram}
+              onOpenWexSettings={() => setWexSettingsOpen(true)}
               onClose={() => navigateView('whatsapp')}
-            />
-          )}
-
-          {/* Instagram · Instavip (integrado, real, sin datos demo, sin GIA) */}
-          {currentView === 'instavip' && (
-            <InstavipApp
-              onBackToWesxapp={() => navigateView('whatsapp')}
-              defaultAuthorName={wexProfile.displayName || account.aiHandle || ''}
             />
           )}
 
@@ -1010,6 +1053,17 @@ export default function App() {
               <ScanerMuseAiView
                 onBack={() => navigateView('whatsapp')}
                 userLabel={wexProfile.displayName || account.aiHandle || ''}
+                onOpenWexContact={(contactId) => {
+                  setWexigramTab('chats');
+                  setWexFilter('all');
+                  setWexTargetContactId(contactId);
+                  navigateView('whatsapp');
+                }}
+                onOpenLDtelChannel={(channelId, query) => {
+                  setLdtelTargetChannelId(channelId || null);
+                  setLdtelSearchFromWex(query || '');
+                  navigateView('chatld');
+                }}
               />
             </Suspense>
           )}
@@ -1090,15 +1144,7 @@ export default function App() {
         />
       )}
 
-      {cubeSettingsOpen && (
-        <CubeSettingsModal
-          isOpen={cubeSettingsOpen}
-          onClose={() => setCubeSettingsOpen(false)}
-          onOpenGeneralSettings={() => navigateView('settings')}
-          onOpenWhatsApp={() => navigateView('whatsapp')}
-          onOpenChaTLD={() => navigateView('chatld')}
-        />
-      )}
+      <OfflineIndicator />
     </div>
   );
 }

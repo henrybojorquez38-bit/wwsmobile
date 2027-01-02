@@ -44,6 +44,9 @@ import { NotificationsDrawer } from './NotificationsDrawer';
 interface InstavipAppProps {
   onBackToWesxapp: () => void;
   defaultAuthorName?: string;
+  embedded?: boolean;
+  initialTab?: InstavipTab;
+  initialMessageSection?: 'external' | 'internal' | 'cube';
 }
 
 function nowStamp(): string {
@@ -57,10 +60,51 @@ function nowStamp(): string {
 export const InstavipApp: React.FC<InstavipAppProps> = ({
   onBackToWesxapp,
   defaultAuthorName = '',
+  embedded = false,
+  initialTab = 'feed',
+  initialMessageSection = 'external',
 }) => {
   const initial = useRef(saveInstavipInitials()).current;
 
-  const [activeTab, setActiveTab] = useState<InstavipTab>('feed');
+  const [activeTab, setActiveTab] = useState<InstavipTab>(initialTab);
+  const [cubeCount, setCubeCount] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('wesxapp_cube_messages');
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((m: { id?: string }) => m?.id !== 'cube-1').length
+        : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    const syncCubeCount = () => {
+      try {
+        const raw = localStorage.getItem('wesxapp_cube_messages');
+        if (!raw) {
+          setCubeCount(0);
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        setCubeCount(
+          Array.isArray(parsed)
+            ? parsed.filter((m: { id?: string }) => m?.id !== 'cube-1').length
+            : 0
+        );
+      } catch {
+        setCubeCount(0);
+      }
+    };
+    window.addEventListener('wesxapp_cube_messages_updated', syncCubeCount);
+    return () => window.removeEventListener('wesxapp_cube_messages_updated', syncCubeCount);
+  }, []);
   const [bgTheme, setBgTheme] = useState<InstavipBgTheme>(initial.bgTheme);
   const [profile, setProfile] = useState<InstavipProfile>(() => ({
     ...initial.profile,
@@ -313,14 +357,21 @@ export const InstavipApp: React.FC<InstavipAppProps> = ({
   const avatarUrl = profile.avatarMediaId ? mediaUrls[profile.avatarMediaId] : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950 text-white flex overflow-hidden font-sans">
-      <BackgroundLayer theme={bgTheme} />
+    <div
+      className={
+        embedded
+          ? 'relative w-full flex-1 min-h-[calc(100vh-145px)] md:h-[calc(100vh-145px)] rounded-2xl border border-pink-500/35 bg-neutral-950 text-white flex flex-col md:flex-row overflow-hidden font-sans shadow-2xl'
+          : 'fixed inset-0 z-50 bg-neutral-950 text-white flex overflow-hidden font-sans'
+      }
+    >
+      <BackgroundLayer theme={bgTheme} embedded={embedded} />
 
       {/* Desktop Sidebar */}
       <Sidebar
         activeTab={activeTab}
         unreadNotifications={unreadNotifications}
-        messageCount={externalMessages.length + dmMessages.length}
+        messageCount={externalMessages.length + dmMessages.length + cubeCount}
+        embedded={embedded}
         onSelectTab={setActiveTab}
         onOpenCreate={() => {
           setCreateInitialMode('post');
@@ -332,7 +383,11 @@ export const InstavipApp: React.FC<InstavipAppProps> = ({
       />
 
       {/* Main Content Area */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0 h-full overflow-y-auto pb-20 md:pb-8">
+      <div
+        className={`relative z-10 flex-1 flex flex-col min-w-0 h-full overflow-y-auto ${
+          embedded ? 'pb-4 md:pb-8' : 'pb-20 md:pb-8'
+        }`}
+      >
         {/* Top Bar (compact on mobile, helpful everywhere) */}
         <header className="sticky top-0 z-20 px-4 py-3 bg-black/55 backdrop-blur-xl border-b border-white/10 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -340,19 +395,19 @@ export const InstavipApp: React.FC<InstavipAppProps> = ({
               type="button"
               onClick={onBackToWesxapp}
               className="md:hidden p-2 rounded-xl bg-white/10 border border-[#00ff66]/45 text-[#00ff66] cursor-pointer"
-              aria-label="Volver a Wesxapp"
+              aria-label={embedded ? 'Ir a Chats' : 'Volver a wexigram'}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2 md:hidden">
               <Instagram className="w-5 h-5 text-pink-400" />
-              <span className="text-sm font-black bg-gradient-to-r from-pink-300 via-fuchsia-300 to-amber-300 bg-clip-text text-transparent">
-                Instavip
+              <span className="text-sm font-black bg-gradient-to-r from-emerald-300 via-pink-300 to-amber-300 bg-clip-text text-transparent">
+                wexigram
               </span>
             </div>
             <div className="hidden md:flex items-center gap-2 text-xs font-mono text-neutral-300">
               <Info className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Guardado local real en este dispositivo · Sin datos simulados</span>
+              <span>wexigram · Guardado local real en este dispositivo</span>
             </div>
           </div>
 
@@ -476,6 +531,9 @@ export const InstavipApp: React.FC<InstavipAppProps> = ({
               dmThreads={dmThreads}
               dmMessages={dmMessages}
               externalMessages={externalMessages}
+              initialSection={initialMessageSection}
+              defaultSenderName={profile.name || defaultAuthorName || 'Tú'}
+              onCubeCountChange={setCubeCount}
               onCreateDmThread={(name, handle) => {
                 const id = `dm-${Date.now()}`;
                 setDmThreads((prev) => [{ id, name, handle, updatedAt: nowStamp() }, ...prev]);
@@ -534,6 +592,7 @@ export const InstavipApp: React.FC<InstavipAppProps> = ({
       {/* Mobile Bottom Nav */}
       <MobileNav
         activeTab={activeTab}
+        embedded={embedded}
         onSelectTab={setActiveTab}
         onOpenCreate={() => {
           setCreateInitialMode('post');
@@ -564,7 +623,7 @@ export const InstavipApp: React.FC<InstavipAppProps> = ({
         activeTheme={bgTheme}
         onSelectTheme={(next) => {
           setBgTheme(next);
-          pushNotification('theme', `Cambiaste el fondo de Instavip.`);
+          pushNotification('theme', 'Cambiaste el fondo de wexigram.');
         }}
         onClose={() => setIsBgMenuOpen(false)}
       />
